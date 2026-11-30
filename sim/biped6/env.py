@@ -14,14 +14,19 @@ import gymnasium as gym
 import mujoco
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from model import build as build_sketch
-import model_v2, model_v3
+import model_v2, model_v3, model_v5
 
 # v3 layouts: which joint types get the C044 (1:191, 5 V); all others are 12 V followers
-C044_AT = {"v3_12v": (), "v3_knee": ("knee",), "v3_roll": ("roll",), "v3_pitch": ("pitch",), "v3_ankle": ("ankle",)}
-KIND = lambda j: "roll" if "roll" in j else "pitch" if "pitch" in j else "knee" if "knee" in j else "ankle"
+C044_AT = {"v3_12v": (), "v3_knee": ("knee",), "v3_roll": ("roll",), "v3_pitch": ("pitch",), "v3_ankle": ("ankle",),
+           "v5": ("pitch",), "v5_lock": ("pitch",)}
+# v5 (10 servos, legs on the sides of the box): hip yaw is a C046 (1:147, 5 V); "v5_lock" holds the yaw at 0 (learn to walk straight first)
+C046_AT = {"v5": ("yaw",), "v5_lock": ("yaw",)}
+KIND = lambda j: "yaw" if "yaw" in j else "roll" if "roll" in j else "pitch" if "pitch" in j else "knee" if "knee" in j else "ankle"
 
 
 def build(variant, visual=False):
+    if variant.startswith("v5"):
+        return model_v5.build(visual=visual)
     if variant.startswith("v3"):
         return model_v3.build(masses={k: 0.057 for k in C044_AT[variant]}, visual=visual)
     if variant.startswith("v2"):              # "v2" or "v2_50" (50 g on top of the torso)
@@ -34,24 +39,28 @@ from bam.mujoco import MujocoController
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PARAMS = os.path.join(REPO, "fits", "STS3215-12V", "m5.json")
 PARAMS_C044 = os.path.join(REPO, "fits", "C044", "m4.json")
-VIN = {"12v": (12.0, 11.0, 12.6), "c044": (5.0, 4.8, 5.4)}   # nominal, randomized range
+PARAMS_C046 = os.path.join(REPO, "fits", "C046", "m4.json")
+VIN = {"12v": (12.0, 11.0, 12.6), "c044": (5.0, 4.8, 5.4), "c046": (5.0, 4.8, 5.4)}   # nominal, randomized range
 QD_Q, SUB, PERIOD = 0.0767, 10, 0.6
 DEFAULT = {"roll": np.zeros(6), "knee": np.array([-0.35, 0.7, -0.35, -0.35, 0.7, -0.35]),
            "knee8": np.array([0, -0.3, 0.6, -0.3, 0, -0.3, 0.6, -0.3])}
 for _v in C044_AT: DEFAULT[_v] = DEFAULT["knee8"]
+for _v in C046_AT: DEFAULT[_v] = np.array([0, 0, -0.3, 0.6, -0.3, 0, 0, -0.3, 0.6, -0.3])
 
 
 class Biped6Env(gym.Env):
     def __init__(self, variant="knee", randomize=True, episode_s=10.0, v_cmd=0.15, render=False):
         super().__init__()
         self.variant, self.randomize, self.max_steps, self.v_cmd = variant, randomize, int(episode_s * 50), v_cmd
-        self.m, self.joints = build(variant, visual=render) if variant.startswith("v3") else build(variant); self.d = mujoco.MjData(self.m)
+        self.m, self.joints = build(variant, visual=render) if variant.startswith(("v3", "v5")) else build(variant); self.d = mujoco.MjData(self.m)
         # one BAM model + controller per servo type ("12v" / "c044"), each on its own joints
         c044 = C044_AT.get(variant, ())
-        self.types = ["c044" if KIND(j) in c044 else "12v" for j in self.joints]
+        c046 = C046_AT.get(variant, ())
+        self.types = ["c046" if KIND(j) in c046 else "c044" if KIND(j) in c044 else "12v" for j in self.joints]
+        self.lock = [i for i, j in enumerate(self.joints) if variant.endswith("_lock") and KIND(j) == "yaw"]
         self.groups = {}
         for t in sorted(set(self.types)):
-            mdl = load_model(PARAMS_C044 if t == "c044" else PARAMS); mdl.actuator.kp = 32
+            mdl = load_model({"c044": PARAMS_C044, "c046": PARAMS_C046}.get(t, PARAMS)); mdl.actuator.kp = 32
             js = [j for j, tj in zip(self.joints, self.types) if tj == t]
             self.groups[t] = (mdl, MujocoController(mdl, js, self.m, self.d), js, [self.joints.index(j) for j in js])
         self.duty = np.zeros(len(self.joints))
@@ -119,6 +128,7 @@ class Biped6Env(gym.Env):
     def step(self, action):
         a = np.clip(np.asarray(action, float), -1, 1)
         goal = np.clip(self.default + 0.6 * a, self.qlo, self.qhi)
+        if self.lock: goal[self.lock] = self.default[self.lock]
         x0, y0 = self.d.qpos[0], self.d.qpos[1]; power = 0.0; duty = np.zeros(self.nj)
         if self.randomize and self.t >= self.next_push:
             self.d.qvel[0:2] += self.np_random.uniform(-0.2, 0.2, 2); self.next_push = self.t + self.np_random.uniform(3, 6)

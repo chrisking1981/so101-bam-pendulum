@@ -1,6 +1,6 @@
 """Train a walking policy for one 6-servo biped sketch with PPO on CPU, and export it to ONNX.
 
-    uv run --project ~/projects/bam python sim/biped6/train.py --variant knee --steps 5000000 --envs 4 --out sim/biped6/runs/knee1
+    uv run --project ~/projects/bam python sim/biped6/train.py --variant knee --steps 5000000 --envs 4 --out sim/biped6/runs/knee1 [--resume]
 """
 import argparse, os, sys, time
 import numpy as np
@@ -17,6 +17,7 @@ OnnxPolicy = None  # loaded in main (the pendulum trainer parses its own CLI at 
 ap = argparse.ArgumentParser()
 ap.add_argument("--variant", required=True, help="roll, knee (sketches), v2, v2_50, v2_100 (CAD, grams on top) or v3_12v, v3_knee, v3_roll (8 servos; where the C044s go)")
 ap.add_argument("--steps", type=int, default=5_000_000); ap.add_argument("--envs", type=int, default=4); ap.add_argument("--out", required=True)
+ap.add_argument("--resume", action="store_true", help="continue from model.zip and vecnorm.pkl in --out up to --steps in total")
 a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
 
 
@@ -35,10 +36,17 @@ class Progress(BaseCallback):
 
 
 if __name__ == "__main__":
-    env = VecNormalize(VecMonitor(SubprocVecEnv([lambda: Biped6Env(a.variant, randomize=True) for _ in range(a.envs)])), norm_obs=True, norm_reward=True, clip_obs=10.0)
-    model = PPO("MlpPolicy", env, n_steps=1024, batch_size=2048, n_epochs=8, learning_rate=3e-4, gamma=0.99, gae_lambda=0.95,
-                ent_coef=0.002, policy_kwargs=dict(net_arch=[128, 128], log_std_init=-1.0), device="cpu", seed=0, verbose=0)
-    model.learn(total_timesteps=a.steps, callback=Progress())
+    venv = VecMonitor(SubprocVecEnv([lambda: Biped6Env(a.variant, randomize=True) for _ in range(a.envs)]))
+    if a.resume:
+        env = VecNormalize.load(os.path.join(a.out, "vecnorm.pkl"), venv); env.training = True
+        model = PPO.load(os.path.join(a.out, "model"), env=env, device="cpu")
+        print(f"{a.variant} resumed at {model.num_timesteps} steps", flush=True)
+    else:
+        env = VecNormalize(venv, norm_obs=True, norm_reward=True, clip_obs=10.0)
+        model = PPO("MlpPolicy", env, n_steps=1024, batch_size=2048, n_epochs=8, learning_rate=3e-4, gamma=0.99, gae_lambda=0.95,
+                    ent_coef=0.002, policy_kwargs=dict(net_arch=[128, 128], log_std_init=-1.0), device="cpu", seed=0, verbose=0)
+    cb = Progress(); cb.next = (model.num_timesteps // cb.every + 1) * cb.every
+    model.learn(total_timesteps=max(0, a.steps - model.num_timesteps), callback=cb, reset_num_timesteps=not a.resume)
     model.save(os.path.join(a.out, "model")); env.save(os.path.join(a.out, "vecnorm.pkl"))
     import ast, types
     src = open(_spec.origin).read(); tree = ast.parse(src)
