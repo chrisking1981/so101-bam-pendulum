@@ -304,7 +304,7 @@ def make_shank(side):
 def make_foot(side):
     ankle = servos[f"ankle_{side}"]
     s = 1 if side == "l" else -1
-    sole = box(-45, 60, s * HY - 26, s * HY + 26, 0, 4)
+    sole = box(-52, 68, s * HY - 26, s * HY + 26, 0, 4)          # 120 mm, the same foot as v5/v6 (2026-11-30)
     foot = clevis(ankle, 2, sole)
     return finish(foot, [horn_holes(ankle, FRONT_HORN, 1), horn_holes(ankle, BACK_HORN, -1)])
 

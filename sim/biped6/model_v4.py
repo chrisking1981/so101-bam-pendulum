@@ -36,7 +36,45 @@ def servo_inertial(key, mass):
     R = np.column_stack([ex, ey, ez]); return mass, c, R @ Il @ R.T
 
 
-def build_xml(dt=0.002, masses=None):
+def visual_parts():
+    """CAD meshes of v5 per body with the viewer colours (only for videos; no mass, no collision)."""
+    E = json.load(open(os.path.join(CAD, "electronics.json")))["parts"]
+    out = [("torso", "torso", "#dfe3e8"), ("lid", "torso", "#cfd5db"), ("elec_board_l", "torso", "#2c6fb5"), ("elec_board_r", "torso", "#2f9a6a"),
+           ("elec_parts_l", "torso", "#3a3d42"), ("elec_parts_r", "torso", "#3a3d42"), ("elec_nano", "torso", "#1f7a8c")]
+    out += [(f"elec_{k}", v["link"], v["color"]) for k, v in E.items()]
+    for s in "lr":
+        out += [(f"servo_yaw_{s}", "torso", "#4f8a4b"), (f"yawbr_{s}", f"yawbr_{s}", "#d9ad6a"), (f"servo_roll_{s}", f"yawbr_{s}", "#3b3f4a"),
+                (f"hip_{s}", f"hip_{s}", "#d2a05a"), (f"thigh_{s}", f"thigh_{s}", "#c99a5b"), (f"servo_pitch_{s}", f"thigh_{s}", "#3d6f9e"),
+                (f"servo_knee_{s}", f"thigh_{s}", "#3b3f4a"), (f"shank_{s}", f"shank_{s}", "#b98a4d"), (f"servo_ankle_{s}", f"shank_{s}", "#3b3f4a"),
+                (f"foot_{s}", f"foot_{s}", "#e07a4f")]
+    return out
+
+
+def add_visuals(xml):
+    o = {"torso": np.array([0, 0, P["Z_YAW"]])}
+    for s, sg in (("l", 1), ("r", -1)):
+        for b, z in (("yawbr", "Z_YAW"), ("hip", "Z_ROLL"), ("thigh", "Z_PITCH"), ("shank", "Z_KNEE"), ("foot", "Z_ANKLE")):
+            o[f"{b}_{s}"] = np.array([0, sg * P["HY"], P[z]])
+    assets, geoms = [], {}
+    for name, link, col in visual_parts():
+        rgb = " ".join(f"{int(col[i:i+2], 16)/255:.3f}" for i in (1, 3, 5))
+        assets.append(f'<mesh name="v_{name}" file="{os.path.join(CAD, name + ".stl")}" scale="0.001 0.001 0.001"/>')
+        p = -o[link] / 1000
+        geoms.setdefault(link, []).append(f'<geom type="mesh" mesh="v_{name}" pos="{p[0]:.5f} {p[1]:.5f} {p[2]:.5f}" contype="0" conaffinity="0" group="1" rgba="{rgb} 1"/>')
+    assets += ['<texture name="grid" type="2d" builtin="checker" rgb1=".86 .87 .86" rgb2=".76 .78 .77" width="300" height="300"/>',
+               '<material name="grid" texture="grid" texrepeat="30 30"/>',
+               '<texture name="sky" type="skybox" builtin="gradient" rgb1=".55 .65 .75" rgb2=".95 .96 .97" width="256" height="256"/>']
+    xml = xml.replace('contype="2"', 'contype="2" group="3"').replace('rgba=".85 .87 .85 1"', 'material="grid"')
+    xml = xml.replace('<compiler angle="radian"/>', '<compiler angle="radian" inertiafromgeom="false"/>')
+    xml = xml.replace('<global offwidth="960" offheight="540"/>', '<global offwidth="1280" offheight="720"/><headlight ambient=".35 .35 .35" diffuse=".5 .5 .5"/>')
+    xml = xml.replace("<worldbody>", "<asset>" + "".join(assets) + "</asset>\n  <worldbody>", 1)
+    for link, gs in geoms.items():
+        i = xml.index(f'<body name="{link}"'); j = xml.index(">", i) + 1
+        xml = xml[:j] + "\n" + "\n".join(gs) + xml[j:]
+    return xml
+
+
+def build_xml(dt=0.002, masses=None, visual=False):
     sm = {**MASS, **(masses or {})}
     zy, zr, zp, zk, za, hy = (P[k] / 1000 for k in ("Z_YAW", "Z_ROLL", "Z_PITCH", "Z_KNEE", "Z_ANKLE", "HY"))
     t_items = [part_inertial("torso"), part_inertial("lid"), servo_inertial("yaw_l", sm["yaw"]), servo_inertial("yaw_r", sm["yaw"])]
@@ -71,7 +109,7 @@ def build_xml(dt=0.002, masses=None):
               <body name="foot_{s}" pos="0 0 {za-zk:.4f}">
                 <joint name="ankle_{s}" axis="0 1 0" range="-0.79 0.79"/>
                 {inertial_xml(*foot)}
-                <geom name="foot_{s}" type="box" size="0.0525 0.026 0.002" pos="0.0075 0 {0.002-za:.4f}" contype="2" conaffinity="1" mass="0" rgba=".9 .5 .3 1"/>
+                <geom name="foot_{s}" type="box" size="0.0600 0.026 0.002" pos="0.0080 0 {0.002-za:.4f}" contype="2" conaffinity="1" mass="0" rgba=".9 .5 .3 1"/>
               </body>
             </body>
           </body>
@@ -96,11 +134,13 @@ def build_xml(dt=0.002, masses=None):
   </worldbody>
   <actuator>{"".join(f'<motor name="{j}" joint="{j}" gear="1"/>' for j in JOINTS)}</actuator>
 </mujoco>"""
+    if visual:
+        xml = add_visuals(xml)
     return xml, list(JOINTS)
 
 
-def build(dt=0.002, masses=None):
-    xml, j = build_xml(dt, masses); return mujoco.MjModel.from_xml_string(xml), j
+def build(dt=0.002, masses=None, visual=False):
+    xml, j = build_xml(dt, masses, visual); return mujoco.MjModel.from_xml_string(xml), j
 
 
 if __name__ == "__main__":

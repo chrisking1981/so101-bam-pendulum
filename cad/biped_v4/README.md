@@ -26,7 +26,7 @@ What changed from [v3](../biped_v3/README.md), partly after looking at Giel Oome
 
 | | v3 | v4 |
 |---|---:|---:|
-| Mass | 694 g | 864 g |
+| Mass | 694 g | 868 g |
 | Centre of mass height | 130 mm | 159 mm (147 with knees at 65 deg) |
 | Feet (centres) | 70 mm apart | 90 mm apart |
 | Tips over at, on two feet: sideways / forward-back | 25 / 20 deg | 24 / 16 deg |

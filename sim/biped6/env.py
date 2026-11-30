@@ -14,19 +14,21 @@ import gymnasium as gym
 import mujoco
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from model import build as build_sketch
-import model_v2, model_v3, model_v5
+import model_v2, model_v3, model_v4, model_v5
 
 # v3 layouts: which joint types get the C044 (1:191, 5 V); all others are 12 V followers
 C044_AT = {"v3_12v": (), "v3_knee": ("knee",), "v3_roll": ("roll",), "v3_pitch": ("pitch",), "v3_ankle": ("ankle",),
-           "v5": ("pitch",), "v5_lock": ("pitch",)}
+           "v4": ("pitch",), "v4_lock": ("pitch",), "v5": ("pitch",), "v5_lock": ("pitch",)}
 # v5 (10 servos, legs on the sides of the box): hip yaw is a C046 (1:147, 5 V); "v5_lock" holds the yaw at 0 (learn to walk straight first)
-C046_AT = {"v5": ("yaw",), "v5_lock": ("yaw",)}
+C046_AT = {"v4": ("yaw",), "v4_lock": ("yaw",), "v5": ("yaw",), "v5_lock": ("yaw",)}
 KIND = lambda j: "yaw" if "yaw" in j else "roll" if "roll" in j else "pitch" if "pitch" in j else "knee" if "knee" in j else "ankle"
 
 
 def build(variant, visual=False):
     if variant.startswith("v5"):
         return model_v5.build(visual=visual)
+    if variant.startswith("v4"):
+        return model_v4.build(visual=visual)
     if variant.startswith("v3"):
         return model_v3.build(masses={k: 0.057 for k in C044_AT[variant]}, visual=visual)
     if variant.startswith("v2"):              # "v2" or "v2_50" (50 g on top of the torso)
@@ -52,7 +54,7 @@ class Biped6Env(gym.Env):
     def __init__(self, variant="knee", randomize=True, episode_s=10.0, v_cmd=0.15, render=False):
         super().__init__()
         self.variant, self.randomize, self.max_steps, self.v_cmd = variant, randomize, int(episode_s * 50), v_cmd
-        self.m, self.joints = build(variant, visual=render) if variant.startswith(("v3", "v5")) else build(variant); self.d = mujoco.MjData(self.m)
+        self.m, self.joints = build(variant, visual=render) if variant.startswith(("v3", "v4", "v5")) else build(variant); self.d = mujoco.MjData(self.m)
         # one BAM model + controller per servo type ("12v" / "c044"), each on its own joints
         c044 = C044_AT.get(variant, ())
         c046 = C046_AT.get(variant, ())
