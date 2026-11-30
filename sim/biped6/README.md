@@ -105,3 +105,17 @@ on the rebuilt meshes, so their numbers moved slightly):
 v4 steps properly and gets furthest (it even beats the 15 cm/s command), with much less servo load than v5, but it falls more
 often than v3 (7 of 20 randomized runs) and still drifts sideways (97 cm). The yaw was locked, so it cannot steer yet. Next:
 let the yaw free (`--variant v4`), add a heading term to the reward, and train longer / more seeds on the RTX 3090.
+
+### v4 with the hip yaw free (2026-11-30)
+
+`--variant v4`, warm start from `v4_lock` and 3 M more steps (6 M in total), one seed ([table](eval_v4_yaw.md)):
+
+| | randomized forward mean (min) | sideways | falls | C044 hip pitch mean / p95 | hip roll mean / p95 | C046 yaw mean / p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| v3 | 112 cm (17) | 35 cm | 1/20 | 0.29 / 0.89 Nm | 0.90 / 2.35 Nm | - |
+| v4, yaw locked | 155 cm (54) | 97 cm | 7/20 | 0.48 / 1.11 Nm | 1.02 / 2.19 Nm | 0.04 / 0.12 Nm |
+| **v4, yaw free** | 73 cm (39) | **18 cm** | 5/20 | **0.18 / 0.53 Nm** | **0.49 / 1.26 Nm** | 0.13 / 0.33 Nm |
+
+With the yaw free it walks much straighter (18 cm drift, the best so far) and far more gently: the C044 hip pitch now stays
+well inside its 5 V range and the hip roll load halves. The price: it walks at half the speed and still falls in 5 of 20
+randomized runs. The C046 yaw does real work (0.13 Nm mean, p95 0.33 Nm, about 60 % of its 5 V estimate at the peaks).
