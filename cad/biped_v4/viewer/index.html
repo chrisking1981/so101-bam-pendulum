@@ -41,7 +41,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     <div class="hint">Slepen = draaien · scrollen of knijpen = zoomen · rechts slepen = schuiven</div></div>
   <div class="panel">
     <h1>Biped v4: vijf servo's per been</h1>
-    <p class="note">Per been van boven naar beneden: heup-yaw (C046 op 5 V, groen), heup-rol (12 V), heup-pitch (C044 op 5 V, blauw), knie en enkel (12 V). De yaw-servo ligt plat in de romp en draait het hele been om zijn lengteas, voor bochten. De romp is een dichte doos van 117 × 54 × 59 mm (ongeveer een Mac mini) met de twee USB-bordjes binnenin en de Nano op het deksel. Heupen 90 mm uit elkaar (v3: 70).</p>
+    <p class="note">Per been van boven naar beneden: heup-yaw (C046 op 5 V, groen), heup-rol (12 V), heup-pitch (C044 op 5 V, blauw), knie en enkel (12 V). De yaw-servo ligt plat in de romp en draait het hele been om zijn lengteas, voor bochten. De romp is een dichte doos van 117 × 54 × 59 mm (ongeveer een Mac mini) met de twee USB-bordjes binnenin en de Nano op het deksel. Heupen 90 mm uit elkaar (v3: 70). Twee gescheiden kettingen: 12 V-bordje → verdeelstukje → per been heup-rol → knie → enkel (rood); 5 V-bordje → yaw R → yaw L → verdeelstukje → beide C044 heup-pitch (geel).</p>
     <div>
       <p class="label">Gewrichten</p>
       <div id="joints"></div>
@@ -160,7 +160,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
       lab.querySelector('input').addEventListener('change', e => { wires.forEach(o => { if (o.w.volt === v) o.mesh.visible = e.target.checked; }); });
       list.insertBefore(lab, list.firstChild);
     });
-    status.textContent = 'Officiële STS3215-modellen (SO-ARM100) met de onderdelen uit cad/biped_v4.py. Kabels zijn nog niet getekend.';
+    status.textContent = 'Officiële STS3215-modellen (SO-ARM100) met de onderdelen uit cad/biped_v4.py. Kabels: 20 cm met stekkers, overtollige lengte opgerold; rood = 12 V-ketting, geel = 5 V-ketting.';
     view('iso');
   }).catch(() => { status.textContent = 'Het model kon niet geladen worden.'; });
 

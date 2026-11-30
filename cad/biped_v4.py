@@ -196,7 +196,7 @@ def clip_spots(side):
 
 def make_torso():
     """Closed box around both yaw servos: floor with a hole for each yaw horn (the bracket's horn boss turns in it) and a cable hole
-    behind it, a deck on top of the servos (the yaw holders' top plates, widened) with the two boards on standoffs, walls up to the
+    a slot in the back wall for the leg cables (outside the yaw bracket's sweep), a deck on top of the servos (the yaw holders' top plates, widened) with the two boards on standoffs, walls up to the
     lid, USB-C holes in the back wall, four M3 bosses for the lid."""
     sol, cuts = None, []
     for side in "lr":
@@ -213,7 +213,7 @@ def make_torso():
     for s in (1, -1):
         yaw = servos["yaw_l" if s > 0 else "yaw_r"]
         cuts.append(cyl((0, s * HY, Z_FLOOR - 1), (0, 0, 1), HUB_R + 1.5, 0, WALL + 2))      # yaw horn + boss
-        cuts.append(cyl((-TX + 7, s * HY, Z_FLOOR - 1), (0, 0, 1), 4.5, 0, WALL + 2))        # cables down to the leg
+        cuts.append(box(-TX - 1, -TX + WALL + 1, s * 4.0, s * 17.0, Z_FLOOR + WALL + 1, Z_FLOOR + WALL + 12))  # cable slot in the back wall, to the leg
         cuts.append(cyl((0, s * HY, Z_DECK - 1), (0, 0, 1), HUB_R + 0.5, 0, WALL + 2))       # yaw back horn under the deck
         p0, p1 = yaw.w(-3.6, -9.5, -17.7), yaw.w(0.6, 9.5, -17.7)                            # yaw servo connectors: plugs come up
         cuts.append(box(min(p0[0], p1[0]), max(p0[0], p1[0]), min(p0[1], p1[1]), max(p0[1], p1[1]), Z_DECK - 1, Z_DECK + WALL + 1))

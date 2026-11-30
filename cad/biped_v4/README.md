@@ -35,6 +35,19 @@ What changed from [v3](../biped_v3/README.md), partly after looking at Giel Oome
 | Hip yaw load on one leg | - | 0 Nm |
 
 The yaw stage costs height (the torso sits about 30 mm higher) and 170 g, so v4 does not stand steadier than v3: the wider hips only
-make up for the higher centre of mass. What it adds is turning. Open points: the cables (12 V: board -> roll -> knee -> ankle, 5 V:
-board -> yaw -> hip pitch, per leg) are not drawn yet and must pass the yaw joint with some slack; with both feet turned inward by
-more than about 25 deg the toes touch (foot-to-foot contact is not in the simulation model).
+make up for the higher centre of mass. What it adds is turning. Open point: with both feet turned inward by more than about 25 deg the toes touch (foot-to-foot contact is not in the
+simulation model).
+
+## Cables (2026-11-30)
+
+[`../biped_v4_electronics.py`](../biped_v4_electronics.py). 20 cm servo cables with a plug on each end; two daisy chains that never
+share a cable, splitter or board:
+
+- **12 V** (red): 12 V board -> 1->2 splitter (low in the torso) -> per leg hip roll -> knee -> ankle.
+- **5 V** (yellow): 5 V board -> hip yaw R (C046) -> hip yaw L (C046) -> 1->2 splitter (low in the torso) -> each C044 hip pitch.
+  The yaw servos sit next to the board, so they come first in the chain.
+
+The splitters sit low between the two yaw servos; the leg cables leave through a slot in the back wall and run down outside the
+yaw bracket's sweep. Every cable is checked with all joints at their limits (yaw +-45, roll +-30, hip pitch +-60, knee 0..90,
+ankle +-45): all reach. The tightest are the two 5 V cables splitter -> C044 (186-187 mm needed, 13-14 mm to spare); the rest of
+each 200 mm cable is drawn as a coil (inside the torso, or at the thigh and shank clips).

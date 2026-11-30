@@ -17,6 +17,9 @@ add("Deksel met Nano", "lid", "#cfd5db", "torso")
 add("12 V-bordje (links in de romp)", "elec_board_l", "#2c6fb5", "torso"); add("", "elec_parts_l", "#3a3d42", "torso")
 add("5 V-bordje (rechts in de romp)", "elec_board_r", "#2f9a6a", "torso"); add("", "elec_parts_r", "#3a3d42", "torso")
 add("Nano 33 IoT", "elec_nano", "#1f7a8c", "torso")
+E = json.load(open(D / "electronics.json"))
+for k, v in E["parts"].items():
+    add(v["label"] or "", f"elec_{k}", v["color"], v["link"])
 for s, nl in (("l", "links"), ("r", "rechts")):
     add(f"Servo heup-yaw {nl} (C046, 5 V)", f"servo_yaw_{s}", "#4f8a4b", "torso")
     add(f"Yaw-beugel {nl}", f"yawbr_{s}", "#d9ad6a", f"yawbr_{s}")
@@ -26,6 +29,6 @@ for s, nl in (("l", "links"), ("r", "rechts")):
     add(f"Servo heup-pitch {nl} (C044, 5 V)", f"servo_pitch_{s}", "#3d6f9e", f"thigh_{s}")
     add(f"Servo knie {nl}", f"servo_knee_{s}", "#3b3f4a", f"thigh_{s}")
     add(f"Servo enkel {nl}", f"servo_ankle_{s}", "#3b3f4a", f"shank_{s}")
-json.dump(dict(parts=items, wires=[], HY=P["HY"], Z_YAW=P["Z_YAW"], Z_ROLL=P["Z_ROLL"], Z_PITCH=P["Z_PITCH"], Z_KNEE=P["Z_KNEE"], Z_ANKLE=P["Z_ANKLE"]),
+json.dump(dict(parts=items, wires=E["wires"], HY=P["HY"], Z_YAW=P["Z_YAW"], Z_ROLL=P["Z_ROLL"], Z_PITCH=P["Z_PITCH"], Z_KNEE=P["Z_KNEE"], Z_ANKLE=P["Z_ANKLE"]),
           open(D / "viewer" / "biped.json", "w"))
 print("biped.json", round((D / "viewer" / "biped.json").stat().st_size / 1e6, 1), "MB")
