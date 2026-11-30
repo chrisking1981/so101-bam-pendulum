@@ -4,8 +4,8 @@
                                                                    B -> hip roll R -> knee R -> ankle R
   5 V board (right on the box floor) -> hip yaw R (C046) -> hip yaw L (C046) -> 1->2 splitter (box floor):
                                                                    A -> hip pitch L (C044)   B -> hip pitch R (C044)
-The yaw servos sit in the towers on the box corners: their cables go up through a hole in the rim and run behind the tower; yaw R
-to yaw L runs straight across between the tops of the two towers. Leg cables leave the box through a slot in each side wall.
+The yaw servos pass through the upper side walls: their cables leave through a hole in the side wall near the top; yaw R to
+yaw L runs straight across over the lid. Leg cables leave the box through a slot in each side wall.
 The 12 V and 5 V servos never share a cable, a splitter or a board. Every servo has two sockets (in, out) on its back face
 (S.x = -1.6, S.y = +-5.2, plug along -S.z, from the official STEP); the last servo of each chain uses one.
 Every cable is 200 mm: what the route does not use is coiled up as slack (inside the torso, or in a loop at the thigh / shank clip).
@@ -73,9 +73,10 @@ def wire(name, volt, pts, slack_at=None, coil=None):
     wires.append(dict(name=name, volt=volt, route_mm=round(L, 1), pts=[dict(p=[round(float(x), 2) for x in p], link=l) for p, l in pts], raw=anchors))
 
 
-inside = ZL - 6.0                     # height inside the box above the boards (coils)
+inside = P["Z_FLOOR"] + 25.0          # height inside the box above the boards (coils)
 SLOT = lambda s_: np.array([-21.0, s_ * (TY + 2.0), P["Z_FLOOR"] + 18.0])        # side-wall slot toward the leg
-RIMH = lambda s_: np.array([-21.0, s_ * (P["RIM"] + 4.0), ZL])                # hole in the rim up to the yaw servo
+WIN = lambda s_: np.array([-21.0, s_ * (TY - 7.0), ZL - 10.0])                  # hole in the side wall near the top, to the yaw servo
+WOUT = lambda s_: np.array([-21.0, s_ * (TY + 4.0), ZL - 10.0])
 # ---- 12 V: board -> splitter -> per leg hip roll -> knee -> ankle
 sp = split["12v"]
 wire("12V: bordje -> verdeelstukje", "12v",
@@ -109,16 +110,16 @@ _, yr_pe, yr_pc = plug("yaw_r", "in"); _, yro_pe, yro_pc = plug("yaw_r", "out")
 _, yl_pe, yl_pc = plug("yaw_l", "in"); _, ylo_pe, ylo_pc = plug("yaw_l", "out")
 up_top = P["Z_YAW"] + 32.0
 wire("5V: bordje -> heup-yaw R (C046)", "5v",
-     [(boards["5v"]["src"], "torso"), (boards["5v"]["src"] + [0, 0, 3], "torso"), ([-18, -34, inside], "torso"), (RIMH(-1) - [0, 0, 4], "torso"),
-      (RIMH(-1) + [0, 0, 4], "torso"), ([RIMH(-1)[0], -44, up_top - 6], "torso"), (yr_pc + [-4, 0, 4], "torso"), (yr_pc, "torso"), (yr_pe, "torso")],
+     [(boards["5v"]["src"], "torso"), (boards["5v"]["src"] + [0, 0, 3], "torso"), ([-21, -30, inside], "torso"), (WIN(-1), "torso"),
+      (WOUT(-1), "torso"), ([-21, -54, up_top - 6], "torso"), (yr_pc + [-4, 0, 4], "torso"), (yr_pc, "torso"), (yr_pe, "torso")],
      slack_at=2, coil=([-12, -22, inside], "torso", "z"))
 wire("5V: heup-yaw R -> heup-yaw L (C046)", "5v",
      [(yro_pe, "torso"), (yro_pc, "torso"), (yro_pc + [-1, 6, 4], "torso"), ([3, -36, yro_pc[2] + 3], "torso"), ([3, 36, yro_pc[2] + 3], "torso"),
       (yl_pc + [-1, -6, 4], "torso"), (yl_pc, "torso"), (yl_pe, "torso")], slack_at=3, coil=([3, -36, yro_pc[2] - 5], "torso", "y"))
 sp = split["5v"]
 wire("5V: heup-yaw L -> verdeelstukje", "5v",
-     [(ylo_pe, "torso"), (ylo_pc, "torso"), (ylo_pc + [-4, -2, 3], "torso"), ([RIMH(1)[0], 44, up_top - 6], "torso"), (RIMH(1) + [0, 0, 4], "torso"),
-      (RIMH(1) - [0, 0, 4], "torso"), ([-16, 22, inside], "torso"), ([sp["sin"][0], 0, sp["sin"][2] + 6], "torso"), (sp["sin"], "torso")],
+     [(ylo_pe, "torso"), (ylo_pc, "torso"), (ylo_pc + [-4, -2, 3], "torso"), ([-21, 54, up_top - 6], "torso"), (WOUT(1), "torso"),
+      (WIN(1), "torso"), ([-16, 22, inside], "torso"), ([sp["sin"][0], 0, sp["sin"][2] + 6], "torso"), (sp["sin"], "torso")],
      slack_at=6, coil=([-14, 4, inside], "torso", "z"))
 for side, s_ in (("l", 1), ("r", -1)):
     nm = "L" if side == "l" else "R"

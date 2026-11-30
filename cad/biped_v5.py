@@ -4,9 +4,9 @@ the torso, like Giel Oomen's Vertex Mini: the electronics box sits low between t
 What changed from v4:
 - Hips 150 mm apart (HY = 75; v4 90, v3 70). Our hip roll is a 12 V servo (about 2.9 Nm), almost 4x the 0.8 Nm servos of the
   Vertex Mini, so it can carry the wider stance.
-- Torso: a roomy box (88 x 110 x 45 mm, about the Vertex Mini's 112 x 120 x 64) between the hips, about at hip-roll height, with the two USB boards and both splitters on its
-  floor and the Nano on the lid. Each yaw servo lies in a "shoulder" tower on a top corner of the box, body inward, front horn down;
-  the yaw bracket and everything below are the v4 parts.
+- Torso: a box 88 x 110 x 90 mm between the hips, as tall as the yaw servos, about at hip-roll height, with the two USB boards and both splitters on its
+  floor and the Nano on the lid. Each yaw servo passes through the upper side wall, body inward, front horn down; its holder is fused
+  to the wall over the full servo height. The yaw bracket and everything below are the v4 parts.
 - Feet 120 mm long (v4 105) for more fore-aft margin.
 
     uv run --no-project --python 3.12 --with build123d --with trimesh --with manifold3d --with lxml --with networkx python cad/biped_v5.py
@@ -156,7 +156,7 @@ CABLE_D = 3.5                       # bore of the cable clips (servo cable about
 TX = 55.0                                                        # box half depth (x): 110 mm, room for the electronics
 TY = HY - 31.0                                                   # box half width: outside the sweep of the yaw bracket and the hip (44)
 Z_FLOOR = 200.0                                                  # bottom of the box floor (above the thigh's sweep at 30 deg roll)
-Z_LID = 242.0                                                    # top of the box walls = underside of the lid (lid top just under the yaw holders)
+Z_LID = Z_YAW - CASE["zb"] + CLR + WALL                           # box walls up to the top of the yaw servo holders: they are fused to the walls
 TORSO_TOP = Z_LID + WALL
 Z_DECK = Z_FLOOR                                                 # (kept for the simulation model: no deck in v5)
 STANDOFF, BOARD_T = 3.0, 1.6
@@ -193,24 +193,23 @@ def clip_spots(side):
 
 
 def make_torso():
-    """Low box between the hips (floor, four walls, side rims under the lid, board standoffs, cable slots in the side walls toward the
-    legs, cable holes up to the yaw servos) and on each top corner a tower that holds a yaw servo by its far end (SO-101 holder)."""
-    sol, cuts = None, []
-    for side in "lr":
-        h, c = holder(servos[f"yaw_{side}"]); sol = h if sol is None else sol + h; cuts.append(c)
-    sol += box(-TX, TX, -TY, TY, Z_FLOOR, Z_FLOOR + WALL)                                  # floor
+    """Box between the hips as tall as the yaw servos: floor, four walls up to the lid, board standoffs, a cable slot in each side wall
+    toward the leg and a cable hole near the top to the yaw servo. Each yaw servo passes through the upper side wall; its SO-101 holder
+    is fused to the wall over the full servo height, so the leg hangs on the box itself."""
+    cuts = []
+    sol = box(-TX, TX, -TY, TY, Z_FLOOR, Z_FLOOR + WALL)                                     # floor
     for x0, x1 in ((-TX, -TX + WALL), (TX - WALL, TX)):
         sol += box(x0, x1, -TY, TY, Z_FLOOR, Z_LID)                                          # back, front wall
     for y0, y1 in ((-TY, -TY + WALL), (TY - WALL, TY)):
         sol += box(-TX, TX, y0, y1, Z_FLOOR, Z_LID)                                          # side walls
+    for side in "lr":                                                                       # the servo passes the wall: cut the walls,
+        yaw = servos[f"yaw_{side}"]                                                         # then add the holder (with its screw feet)
+        sol -= yaw.location() * box(CASE["x"][0] - CLR, CASE["x"][1] + CLR, CASE["y"][0] - CLR, CASE["y"][1] + CLR, CASE["zb"] - CLR, CASE["zf"] + CLR)
+        h, c = holder(yaw); sol += h; cuts.append(c)
     for s in (1, -1):
-        y0, y1 = sorted((s * RIM, s * TY))
-        sol += box(-TX, TX, y0, y1, Z_LID - WALL, Z_LID)                                     # side rim (the lid rests on it)
-        t0, t1 = sorted((s * YAW_HOLD_IN, s * TY))
-        sol += box(-TOWER_X, TOWER_X, t0, t1, Z_LID, Z_YAW_PLATE + 0.5)                      # tower up to the yaw holder
-        cuts.append(box(-TX - 1, -TX + 12, s * (TY - WALL - 1), s * (TY + 1), Z_FLOOR + 12, Z_FLOOR + 24) if s > 0 else
-                    box(-TX - 1, -TX + 12, -TY - 1, -TY + WALL + 1, Z_FLOOR + 12, Z_FLOOR + 24))   # cable slot toward the leg
-        cuts.append(cyl((-21.0, s * (RIM + 4), Z_LID - WALL - 1), (0, 0, 1), 2.6, 0, WALL + 2))  # cable up to the yaw servo
+        cuts.append(box(-28, -14, s * (TY - WALL - 1), s * (TY + 1), Z_FLOOR + 12, Z_FLOOR + 24) if s > 0 else
+                    box(-28, -14, -TY - 1, -TY + WALL + 1, Z_FLOOR + 12, Z_FLOOR + 24))      # cable slot toward the leg
+        cuts.append(cyl((-21.0, s * (TY - WALL - 1), Z_LID - 10), (0, s, 0), 2.6, 0, WALL + 2))  # cable out to the yaw servo
         yc = s * BOARD["yc"]
         cuts.append(box(-TX - 1, -TX + WALL + 1, yc - 6, yc + 6, Z_BOARD - 1, Z_BOARD + 6))  # USB-C hole
         for hx, hy in BOARD_HOLES:
@@ -220,8 +219,8 @@ def make_torso():
 
 
 def make_lid():
-    """Lid between the towers, with the Nano 33 IoT seat (one hole per header pin)."""
-    sol = box(-TX, TX, -RIM, RIM, Z_LID, TORSO_TOP); cuts = []
+    """Flat lid over the whole box (it also rests on the two yaw holders), with the Nano 33 IoT seat."""
+    sol = box(-TX, TX, -TY, TY, Z_LID, TORSO_TOP); cuts = []
     for yy in (-7.62, 7.62):
         for k in range(15):
             xx = -43.16 / 2 + 3.81 + 2.54 * k
