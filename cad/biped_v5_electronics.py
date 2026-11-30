@@ -45,9 +45,9 @@ meshes = {}
 # boards on the box floor (biped_v5.py: servo socket box x -6..2, y yc +-4, 6 high); splitters on the floor between the boards
 board_top = ZB + 1.6
 FLOOR_TOP = P["Z_FLOOR"] + 3.0
-boards = {"12v": dict(src=np.array([-2.0, 20.0, board_top + 6.0])), "5v": dict(src=np.array([-2.0, -20.0, board_top + 6.0]))}
+boards = {"12v": dict(src=np.array([-33.0, 20.0, board_top + 6.0])), "5v": dict(src=np.array([-33.0, -20.0, board_top + 6.0]))}
 split = {}
-for volt, cx in (("12v", 8.0), ("5v", -11.0)):
+for volt, cx in (("12v", 10.0), ("5v", -12.0)):
     c = np.array([cx, 0.0, FLOOR_TOP + 3.5])
     spl = trimesh.creation.box([14.0, 9.0, 7.0]); spl.apply_translation(c)
     meshes[f"split_{volt}"] = (spl, "torso", "#f2f2ee", f"Verdeelstukje 1 -> 2 ({volt.upper()})")
@@ -75,7 +75,7 @@ def wire(name, volt, pts, slack_at=None, coil=None):
 
 inside = ZL - 6.0                     # height inside the box above the boards (coils)
 SLOT = lambda s_: np.array([-21.0, s_ * (TY + 2.0), P["Z_FLOOR"] + 18.0])        # side-wall slot toward the leg
-RIMH = lambda s_: np.array([-TX + 6.0, s_ * (P["RIM"] + 4.0), ZL])                # hole in the rim up to the yaw servo
+RIMH = lambda s_: np.array([-21.0, s_ * (P["RIM"] + 4.0), ZL])                # hole in the rim up to the yaw servo
 # ---- 12 V: board -> splitter -> per leg hip roll -> knee -> ankle
 sp = split["12v"]
 wire("12V: bordje -> verdeelstukje", "12v",
@@ -86,7 +86,7 @@ for side, s_ in (("l", 1), ("r", -1)):
     port = sp["A" if side == "l" else "B"]
     _, r_pe, r_pc = plug(f"roll_{side}", "in")
     wire(f"12V: verdeelstukje -> heup-rol {nm}", "12v",
-         [(port, "torso"), (port + [0, 0, 5], "torso"), ([-14, s_ * 36, inside - 2], "torso"), (SLOT(s_) - [0, s_ * 4, 0], "torso"), (SLOT(s_) + [0, s_ * 3, 0], "torso"),
+         [(port, "torso"), (port + [0, 0, 5], "torso"), ([-14, s_ * 30, FLOOR_TOP + 16], "torso"), (SLOT(s_) - [0, s_ * 4, 0], "torso"), (SLOT(s_) + [0, s_ * 3, 0], "torso"),
           ([r_pc[0] - 2, s_ * (TY + 8), 214], "torso"), ([r_pc[0] - 2, s_ * (HY - 6), 216], f"yawbr_{side}"), (r_pc, f"yawbr_{side}"), (r_pe, f"yawbr_{side}")],
          slack_at=1, coil=([8 if side == "l" else 14, s_ * 30, inside], "torso", "z"))
     _, ro_pe, ro_pc = plug(f"roll_{side}", "out"); _, k_pe, k_pc = plug(f"knee_{side}", "in")
@@ -125,7 +125,7 @@ for side, s_ in (("l", 1), ("r", -1)):
     port = sp["A" if side == "l" else "B"]
     _, p_pe, p_pc = plug(f"pitch_{side}", "in")
     wire(f"5V: verdeelstukje -> heup-pitch {nm} (C044)", "5v",
-         [(port, "torso"), (port + [0, 0, 5], "torso"), ([-20, s_ * 36, inside - 4], "torso"), (SLOT(s_) - [1, s_ * 4, 2], "torso"), (SLOT(s_) + [-1, s_ * 3, -2], "torso"),
+         [(port, "torso"), (port + [0, 0, 5], "torso"), ([-18, s_ * 30, FLOOR_TOP + 14], "torso"), (SLOT(s_) - [1, s_ * 4, 2], "torso"), (SLOT(s_) + [-1, s_ * 3, -2], "torso"),
           ([-27, s_ * (TY + 9), 206], "torso"), ([-26, s_ * (HY - 10), 204], f"yawbr_{side}"),
           ([-14, s_ * (HY - 15), 188], f"hip_{side}"), ([-4, s_ * (HY - 15.5), 168], f"hip_{side}"),
           ([p_pc[0], s_ * (HY - 15.5), 156], f"thigh_{side}"), (p_pc, f"thigh_{side}"), (p_pe, f"thigh_{side}")],

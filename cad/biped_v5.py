@@ -4,7 +4,7 @@ the torso, like Giel Oomen's Vertex Mini: the electronics box sits low between t
 What changed from v4:
 - Hips 150 mm apart (HY = 75; v4 90, v3 70). Our hip roll is a 12 V servo (about 2.9 Nm), almost 4x the 0.8 Nm servos of the
   Vertex Mini, so it can carry the wider stance.
-- Torso: a low box (88 x 54 x 35 mm) between the hips, about at hip-roll height, with the two USB boards and both splitters on its
+- Torso: a roomy box (88 x 110 x 45 mm, about the Vertex Mini's 112 x 120 x 64) between the hips, about at hip-roll height, with the two USB boards and both splitters on its
   floor and the Nano on the lid. Each yaw servo lies in a "shoulder" tower on a top corner of the box, body inward, front horn down;
   the yaw bracket and everything below are the v4 parts.
 - Feet 120 mm long (v4 105) for more fore-aft margin.
@@ -153,16 +153,16 @@ def finish(solid, cuts):
 
 # ---------------------------------------------------------------- torso box with the boards inside, cable clips
 CABLE_D = 3.5                       # bore of the cable clips (servo cable about 3 mm)
-TX = 27.0                                                        # box half depth (x)
+TX = 55.0                                                        # box half depth (x): 110 mm, room for the electronics
 TY = HY - 31.0                                                   # box half width: outside the sweep of the yaw bracket and the hip (44)
 Z_FLOOR = 200.0                                                  # bottom of the box floor (above the thigh's sweep at 30 deg roll)
-Z_LID = 232.0                                                    # top of the box walls = underside of the lid
+Z_LID = 242.0                                                    # top of the box walls = underside of the lid (lid top just under the yaw holders)
 TORSO_TOP = Z_LID + WALL
 Z_DECK = Z_FLOOR                                                 # (kept for the simulation model: no deck in v5)
 STANDOFF, BOARD_T = 3.0, 1.6
 Z_BOARD = Z_FLOOR + WALL + STANDOFF
-BOARD = dict(x=(-21.0, 21.0), w=25.0, yc=20.0)                   # boards on the box floor, USB-C at the back (-x)
-BOARD_HOLES = [(xx, dy) for xx in (-1.0, 20.0 - 2.0) for dy in (-8.4, 8.4)]
+BOARD = dict(x=(-52.0, -10.0), w=25.0, yc=20.0)                  # boards on the box floor at the back, USB-C at the back wall (-x)
+BOARD_HOLES = [(xx, dy) for xx in (-32.0, -13.0) for dy in (-8.4, 8.4)]
 RIM = 36.5                                                       # lid covers |y| < RIM; the side rims and the towers are outside it
 TOWER_X = CASE["y"][1] + CLR + WALL                              # towers as wide (x) as the yaw holder
 YAW_HOLD_IN = HY + (CASE["x"][0] - CLR - WALL - SHAFT_X)         # inner end of the yaw holder (y = 36.55)
@@ -210,7 +210,7 @@ def make_torso():
         sol += box(-TOWER_X, TOWER_X, t0, t1, Z_LID, Z_YAW_PLATE + 0.5)                      # tower up to the yaw holder
         cuts.append(box(-TX - 1, -TX + 12, s * (TY - WALL - 1), s * (TY + 1), Z_FLOOR + 12, Z_FLOOR + 24) if s > 0 else
                     box(-TX - 1, -TX + 12, -TY - 1, -TY + WALL + 1, Z_FLOOR + 12, Z_FLOOR + 24))   # cable slot toward the leg
-        cuts.append(cyl((-TX + 6, s * (RIM + 4), Z_LID - WALL - 1), (0, 0, 1), 2.6, 0, WALL + 2))  # cable up to the yaw servo
+        cuts.append(cyl((-21.0, s * (RIM + 4), Z_LID - WALL - 1), (0, 0, 1), 2.6, 0, WALL + 2))  # cable up to the yaw servo
         yc = s * BOARD["yc"]
         cuts.append(box(-TX - 1, -TX + WALL + 1, yc - 6, yc + 6, Z_BOARD - 1, Z_BOARD + 6))  # USB-C hole
         for hx, hy in BOARD_HOLES:
@@ -373,7 +373,7 @@ for side, s_ in (("l", 1), ("r", -1)):
         tbox(BOARD["x"][1] - 8, BOARD["x"][1], yc - 5, yc + 5, zt, zt + 10.5),                   # screw terminal (power in)
         trimesh.creation.cylinder(4.0, 10.0, transform=trimesh.transformations.translation_matrix([BOARD["x"][1] - 14, yc + 7, zt + 5])),  # 100 uF
         tbox(BOARD["x"][0] - 1, BOARD["x"][0] + 6.5, yc - 4.5, yc + 4.5, zt, zt + 3.3),         # USB-C
-        tbox(-6, 2, yc - 4, yc + 4, zt, zt + 6)])                                                # servo socket
+        tbox(BOARD['x'][0] + 15, BOARD['x'][0] + 23, yc - 4, yc + 4, zt, zt + 6)])                                                # servo socket
 elec["nano"] = tbox(-21.6, 21.6, -9, 9, TORSO_TOP + 2.5, TORSO_TOP + 4.1)
 for k, m in elec.items():
     m.export(OUT / f"elec_{k}.stl")
