@@ -119,3 +119,17 @@ let the yaw free (`--variant v4`), add a heading term to the reward, and train l
 With the yaw free it walks much straighter (18 cm drift, the best so far) and far more gently: the C044 hip pitch now stays
 well inside its 5 V range and the hip roll load halves. The price: it walks at half the speed and still falls in 5 of 20
 randomized runs. The C046 yaw does real work (0.13 Nm mean, p95 0.33 Nm, about 60 % of its 5 V estimate at the peaks).
+
+## v4 with the symmetric-gait reward (`--sym`), 30 Nov 2026
+
+Warm start from `runs/v4_lock` (3 M) to 6 M steps with `train.py --sym`: extra reward for lifting the swing foot on the gait clock,
+penalty for a sliding stance foot and for sideways drift from the start line. Run `runs/v4_sym`, table `eval_v4_sym.md`.
+
+| policy | randomized forward | sideways | falls | max foot lift L / R (nominal) |
+|---|---:|---:|---:|---|
+| v4_lock | 155 cm | 97 cm | 7/20 | 32 / 53 mm |
+| v4 (yaw free) | 73 cm | 18 cm | 5/20 | 26 / 33 mm (one leg drags) |
+| **v4_sym** | **266 cm** | 77 cm | **0/20** | **37 / 37 mm** |
+
+It walks faster than the 15 cm/s command (speed above the command is not rewarded, but not penalized either). Duty p95 is still 0.97 on
+roll, pitch (C044) and ankle, as in v4_lock.
