@@ -112,10 +112,16 @@ def holder(sv, x_lo=HOLD_FROM):
         foot = loc * b.Pos(hx, hy, min(z_case, z_in)) * b.Cylinder(2.6, abs(z_in - z_case), align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
         solid += foot
         outer = z_in + sgn * WALL
-        hole = loc * b.Pos(hx, hy, min(z_case, outer) - 1) * b.Cylinder(M2_CLEAR / 2, abs(outer - z_case) + 2, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
         cb_len = abs(outer - z_case) - UNDER_HEAD
-        cb_z0 = outer - sgn * cb_len if sgn > 0 else outer - 1
-        cbore = loc * b.Pos(hx, hy, min(outer, outer - sgn * cb_len) - (1 if sgn < 0 else 0)) * b.Cylinder(M2_HEAD / 2, cb_len + 1, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
+        # hole and counterbore run on 6 mm past the plate, so anything built onto the outside of the plate (strips, walls) is
+        # drilled through as well (2026-11-30: on the shank the outer strips closed the front screw holes halfway)
+        EXT = 6.0
+        if sgn > 0:
+            h0, h1, c0, c1 = z_case - 1, outer + EXT, outer - cb_len, outer + EXT
+        else:
+            h0, h1, c0, c1 = outer - EXT, z_case + 1, outer - EXT, outer + cb_len
+        hole = loc * b.Pos(hx, hy, h0) * b.Cylinder(M2_CLEAR / 2, h1 - h0, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
+        cbore = loc * b.Pos(hx, hy, c0) * b.Cylinder(M2_HEAD / 2, c1 - c0, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
         cut = hole + cbore if cut is None else cut + hole + cbore
     return solid, cut
 
