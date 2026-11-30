@@ -133,3 +133,7 @@ penalty for a sliding stance foot and for sideways drift from the start line. Ru
 
 It walks faster than the 15 cm/s command (speed above the command is not rewarded, but not penalized either). Duty p95 is still 0.97 on
 roll, pitch (C044) and ankle, as in v4_lock.
+
+Then the yaw freed (`--variant v4 --sym`, warm start from v4_sym to 9 M): `runs/v4_sym_yaw`, `eval_v4_sym_yaw.md`. No falls (0/20),
+188 cm forward, but 94 cm sideways (nominal 123 cm) and the C046 yaw now works hard (0.23 Nm mean, duty p95 0.93). Foot lift 53 / 30 mm.
+The drift term is capped at 0.5 m, so past half a metre it no longer pulls back: remove the cap (or penalize heading) next.

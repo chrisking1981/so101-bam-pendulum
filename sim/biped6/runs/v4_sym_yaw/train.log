@@ -1,0 +1,16 @@
+v4 resumed at 6002688 steps
+v4  6250002 steps    227s ep_reward     5.1 ep_len    29/500
+v4  6500004 steps    452s ep_reward    10.3 ep_len    30/500
+v4  6750000 steps    676s ep_reward    13.7 ep_len    31/500
+v4  7000002 steps    928s ep_reward     9.9 ep_len   147/500
+v4  7250004 steps   1228s ep_reward   -16.1 ep_len   253/500
+v4  7500000 steps   1507s ep_reward   -21.7 ep_len   391/500
+v4  7750002 steps   1833s ep_reward   -21.5 ep_len   451/500
+v4  8000004 steps   2117s ep_reward    10.4 ep_len   476/500
+v4  8250000 steps   2374s ep_reward    44.3 ep_len   491/500
+v4  8500002 steps   2688s ep_reward    61.0 ep_len   492/500
+v4  8750004 steps   2953s ep_reward   133.1 ep_len   500/500
+v4  9000000 steps   3200s ep_reward    31.9 ep_len   496/500
+/Users/chrislamark/projects/so101-bam-pendulum/sim/biped6/train.py:57: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+  torch.onnx.export(net, torch.zeros(1, env.observation_space.shape[0]), os.path.join(a.out, "policy.onnx"), input_names=["obs"], output_names=["action"], dynamo=False)
+done v4
