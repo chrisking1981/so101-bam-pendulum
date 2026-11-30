@@ -90,3 +90,18 @@ v5 does not walk better yet: on the nominal model it barely moves (-1 cm) and in
 (157 cm sideways). The wide stance (feet 150 mm apart) makes the servos work much harder: the C044 hip pitch averages 0.86 Nm (its
 stall at 5 V is estimated at about 0.72 Nm) and the hip roll peaks at 3.4 Nm. The C046 yaw is idle (0.06 Nm), as expected while it
 is locked. One seed and a crude reward, so this is a first look, not a verdict; v6 has the same wide stance.
+
+## v4 (10 servos, box on top, feet 90 mm apart, 120 mm feet), first walking training (2026-11-30)
+
+`--variant v4_lock` (hip yaw C046 held at 0), 3 M steps, one seed, same reward as v3b/v5 ([table](eval_v4.md); v3 and v5 re-evaluated
+on the rebuilt meshes, so their numbers moved slightly):
+
+| | nominal forward | randomized forward mean (min) | sideways | falls | C044 hip pitch mean / p95 | hip roll mean / p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| v3 | 123 cm | 112 cm (17) | 35 cm | 1/20 | 0.29 / 0.89 Nm | 0.90 / 2.35 Nm |
+| **v4** | **195 cm** | **155 cm (54)** | 97 cm | **7/20** | 0.48 / 1.11 Nm | 1.02 / 2.19 Nm |
+| v5 | -10 cm | 122 cm (-88) | 188 cm | 6/20 | 0.86 / 1.61 Nm | 1.81 / 3.40 Nm |
+
+v4 steps properly and gets furthest (it even beats the 15 cm/s command), with much less servo load than v5, but it falls more
+often than v3 (7 of 20 randomized runs) and still drifts sideways (97 cm). The yaw was locked, so it cannot steer yet. Next:
+let the yaw free (`--variant v4`), add a heading term to the reward, and train longer / more seeds on the RTX 3090.
