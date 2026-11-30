@@ -75,3 +75,18 @@ episodes of 10 s, command 15 cm/s (150 cm):
   holding weight: the gait is quick and jerky, not overloaded. Videos: `runs/v3b_*/walk_*.mp4`.
 - One seed per layout and a crude gait (crouched, shuffling), so the ranking is indicative. Next: a smoother gait (reference
   foot trajectory, stronger action smoothing), several seeds, longer training on the RTX 3090.
+
+## v5 (10 servos, legs on the sides of the box), first walking training (2026-11-30)
+
+`--variant v5_lock` (thigh/hip yaw C046 held at 0), 3 M steps (resumed once from 1.25 M with `train.py --resume`), one seed.
+Compared with the v3 C044-at-hip-pitch run ([`eval_versions.py`](eval_versions.py), [table](eval_v5.md)):
+
+| | forward, randomized mean (min) | sideways drift | falls | C044 hip pitch torque mean / p95 | hip roll mean / p95 |
+|---|---:|---:|---:|---:|---:|
+| v3 (C044 pitch) | 113 cm (3) | 35 cm | 0/20 | 0.29 / 0.90 Nm | 0.90 / 2.34 Nm |
+| v5, yaw locked | 138 cm (-91) | 157 cm | 4/20 | 0.86 / 1.60 Nm | 1.81 / 3.40 Nm |
+
+v5 does not walk better yet: on the nominal model it barely moves (-1 cm) and in the randomized runs it drifts and turns away
+(157 cm sideways). The wide stance (feet 150 mm apart) makes the servos work much harder: the C044 hip pitch averages 0.86 Nm (its
+stall at 5 V is estimated at about 0.72 Nm) and the hip roll peaks at 3.4 Nm. The C046 yaw is idle (0.06 Nm), as expected while it
+is locked. One seed and a crude reward, so this is a first look, not a verdict; v6 has the same wide stance.
