@@ -51,8 +51,9 @@ for _v in C046_AT: DEFAULT[_v] = np.array([0, 0, -0.3, 0.6, -0.3, 0, 0, -0.3, 0.
 
 
 class Biped6Env(gym.Env):
-    def __init__(self, variant="knee", randomize=True, episode_s=10.0, v_cmd=0.15, render=False):
+    def __init__(self, variant="knee", randomize=True, episode_s=10.0, v_cmd=0.15, render=False, sym=False):
         super().__init__()
+        self.sym = sym   # extra reward terms against a one-legged gait: swing-foot lift on the clock, foot slip, sideways drift
         self.variant, self.randomize, self.max_steps, self.v_cmd = variant, randomize, int(episode_s * 50), v_cmd
         self.m, self.joints = build(variant, visual=render) if variant.startswith(("v3", "v4", "v5")) else build(variant); self.d = mujoco.MjData(self.m)
         # one BAM model + controller per servo type ("12v" / "c044"), each on its own joints
@@ -120,6 +121,7 @@ class Biped6Env(gym.Env):
         low = min(self.d.geom_xpos[f][2] - 0.004 for f in self.feet)
         self.d.qpos[2] += 0.001 - low; mujoco.mj_forward(self.m, self.d)
         self.h0 = self.d.qpos[2]
+        self.foot_z0 = np.array([self.d.geom_xpos[f][2] for f in self.feet]); self.foot_prev = np.array([self.d.geom_xpos[f][:2] for f in self.feet])
         for _m, ctrl, _j, _i in self.groups.values(): ctrl.reset()
         self.t, self.steps = 0.0, 0
         self.last_a, self.qd_prev, self.tilt_err = np.zeros(self.nj), np.zeros(self.nj), np.zeros(2)
@@ -152,6 +154,13 @@ class Biped6Env(gym.Env):
         reward = (3.0 * min(vx, self.v_cmd) + 0.3 - 1.0 * abs(vy) - 0.5 * yaw ** 2 - 1.0 * tilt ** 2 + gait
                   - 0.3 * float(np.sum((a - self.last_a) ** 2)) - 0.02 * float(np.sum(a ** 2)) - 0.003 * power
                   - 1.0 * float(np.mean(np.maximum(duty - 0.5, 0.0))))   # servo working above half its voltage: heat, no reserve
+        if self.sym:
+            fp = np.array([self.d.geom_xpos[f] for f in self.feet]); fv = np.linalg.norm(fp[:, :2] - self.foot_prev, axis=1) / 0.02
+            self.foot_prev = fp[:, :2].copy(); lift = fp[:, 2] - self.foot_z0
+            swing = 1 if phase < 0.5 else 0      # the clock wants the left foot down in the first half, so the right one swings
+            reward += 0.6 * min(lift[swing], 0.02) / 0.02 - 0.6 * max(lift[1 - swing], 0.0) / 0.02 * 0.5
+            reward -= 1.0 * float(sum(v for v, c in zip(fv, (cl, cr)) if c))   # stance foot sliding = dragging
+            reward -= 1.0 * min(abs(self.d.qpos[1]), 0.5)                       # sideways drift from the start line
         if fell: reward -= 10.0
         self.last_a = a
         return self._obs(), float(reward), bool(fell), self.steps >= self.max_steps, {"x": self.d.qpos[0], "y": self.d.qpos[1], "power": power, "duty": duty,
