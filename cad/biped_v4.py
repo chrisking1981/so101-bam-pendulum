@@ -130,13 +130,18 @@ def holder(sv, x_lo=HOLD_FROM):
 
 
 # ---------------------------------------------------------------- servo placement
+# 2026-12-01: Chris built the legs mirrored (each leg's own parts swapped left/right) so the cable clips sit on the outside and the
+# hip-pitch cable reaches the yaw servo through the side opening. So in every leg the pitch, knee and ankle servos have their front
+# (driven) horn facing INWARD. LEG_DIR = +1 is the original layout (front horns outward). Joint axes are the same; only the servo's
+# direction of rotation relative to the joint flips (handle in the hardware config).
+LEG_DIR = -1
 servos = {}
 for side, s in (("l", 1), ("r", -1)):
     servos[f"yaw_{side}"] = Servo(f"yaw_{side}", (0, s * HY, Z_YAW), ez=(0, 0, -1), ex=(0, s, 0))          # lying flat, body inward, front horn down
     servos[f"roll_{side}"] = Servo(f"roll_{side}", (0, s * HY, Z_ROLL), ez=(1, 0, 0), ex=(0, 0, -1))      # body up, horns front/back
-    servos[f"pitch_{side}"] = Servo(f"pitch_{side}", (0, s * HY, Z_PITCH), ez=(0, s, 0), ex=(0, 0, 1))   # body DOWN in the thigh, front horn outward
-    servos[f"knee_{side}"] = Servo(f"knee_{side}", (0, s * HY, Z_KNEE), ez=(0, s, 0), ex=(0, 0, -1))      # body UP in the thigh
-    servos[f"ankle_{side}"] = Servo(f"ankle_{side}", (0, s * HY, Z_ANKLE), ez=(0, s, 0), ex=(0, 0, -1))
+    servos[f"pitch_{side}"] = Servo(f"pitch_{side}", (0, s * HY, Z_PITCH), ez=(0, s * LEG_DIR, 0), ex=(0, 0, 1))   # body DOWN in the thigh, front horn outward
+    servos[f"knee_{side}"] = Servo(f"knee_{side}", (0, s * HY, Z_KNEE), ez=(0, s * LEG_DIR, 0), ex=(0, 0, -1))      # body UP in the thigh
+    servos[f"ankle_{side}"] = Servo(f"ankle_{side}", (0, s * HY, Z_ANKLE), ez=(0, s * LEG_DIR, 0), ex=(0, 0, -1))
 
 
 def clevis(sv, down_to, joiner):
@@ -194,9 +199,9 @@ def clip(p, n, z_len=7.0):
 
 
 def clip_spots(side):
-    s = 1 if side == "l" else -1
-    thigh_in = s * (HY + CASE["zb"] - CLR - WALL)
-    shank_in = s * (HY + BACK_HORN - PLATE)
+    S = 1 if side == "l" else -1; s = S * LEG_DIR   # S: which side; s: which way the leg servos face
+    thigh_in = S * HY + s * (CASE["zb"] - CLR - WALL)
+    shank_in = S * HY + s * (BACK_HORN - PLATE)
     return {"thigh": [((-7.0, thigh_in, 122.0), (0, -s, 0))],
             "shank": [((-7.0, shank_in, 64.0), (0, -s, 0))]}
 
@@ -309,9 +314,9 @@ def make_hip(side):
     """Cross bracket: one clevis on the hip-roll horns (plates across x), one on the hip-pitch horns (plates across y), joined by a
     frame plate between the two axes. The hip-pitch servo body hangs down in the leg, so no holder can swing into anything here."""
     roll, pitch = servos[f"roll_{side}"], servos[f"pitch_{side}"]
-    s = 1 if side == "l" else -1
+    S = 1 if side == "l" else -1; s = S * LEG_DIR   # S: which side; s: which way the leg servos face
     z_frame0, z_frame1 = Z_ROLL - 21.0, Z_ROLL - 17.0          # below the roll servo case sweep, above the pitch servo case sweep
-    ys = [s * HY + s * (BACK_HORN - PLATE), s * HY + s * (FRONT_HORN + PLATE)]
+    ys = [S * HY + s * (BACK_HORN - PLATE), S * HY + s * (FRONT_HORN + PLATE)]
     frame = box(BACK_HORN - PLATE, FRONT_HORN + PLATE, min(ys), max(ys), z_frame0, z_frame1)
     body = clevis(roll, z_frame0, frame) + clevis(pitch, z_frame1, frame)
     return finish(body, [horn_holes(roll, FRONT_HORN, 1), horn_holes(roll, BACK_HORN, -1),
@@ -322,12 +327,12 @@ def make_thigh(side):
     """Holds the hip-pitch servo (far end down) at the top and the knee servo (far end up) at the bottom."""
     pitch, knee = servos[f"pitch_{side}"], servos[f"knee_{side}"]
     hp, cp = holder(pitch); hk, ck = holder(knee)
-    s = 1 if side == "l" else -1
+    S = 1 if side == "l" else -1; s = S * LEG_DIR   # S: which side; s: which way the leg servos face
     xw = CASE["y"][1] + CLR + WALL
     z0, z1 = Z_KNEE + (SHAFT_X - CASE["x"][0]) - 17.0, Z_PITCH - (SHAFT_X - CASE["x"][0]) + 17.0
     body = hp + hk
     for face, sgn in ((CASE["zf"] + CLR, 1), (CASE["zb"] - CLR, -1)):
-        yy = [s * HY + s * face, s * HY + s * (face + sgn * WALL)]
+        yy = [S * HY + s * face, S * HY + s * (face + sgn * WALL)]
         body += box(-xw, xw, min(yy), max(yy), z0, z1)
     body = finish(body, [cp, ck])
     for p, n in clip_spots(side)["thigh"]:
@@ -340,12 +345,12 @@ def make_shank(side):
     knee, ankle = servos[f"knee_{side}"], servos[f"ankle_{side}"]
     h, hc = holder(ankle)
     z_top_ankle = Z_ANKLE + (SHAFT_X - CASE["x"][0]) + CLR + WALL
-    s = 1 if side == "l" else -1
-    yo = [s * HY + s * FRONT_HORN, s * HY + s * (FRONT_HORN + PLATE)]
-    yi = [s * HY + s * BACK_HORN, s * HY + s * (BACK_HORN - PLATE)]
+    S = 1 if side == "l" else -1; s = S * LEG_DIR   # S: which side; s: which way the leg servos face
+    yo = [S * HY + s * FRONT_HORN, S * HY + s * (FRONT_HORN + PLATE)]
+    yi = [S * HY + s * BACK_HORN, S * HY + s * (BACK_HORN - PLATE)]
     body = clevis(knee, Z_ANKLE + 18.5, h)
     for ys, face in ((yo, CASE["zf"] + CLR), (yi, CASE["zb"] - CLR)):
-        yy = ys + [s * HY + s * face]
+        yy = ys + [S * HY + s * face]
         body += box(-HUB_R, HUB_R, min(yy), max(yy), Z_ANKLE + 18.5, z_top_ankle)
     body = finish(body, [hc, horn_holes(knee, FRONT_HORN, 1), horn_holes(knee, BACK_HORN, -1),
                          ankle.location() * box(CASE["x"][0] - CLR, HOLD_FROM + 2, CASE["y"][0] - CLR, CASE["y"][1] + CLR, CASE["zb"] - CLR, CASE["zf"] + CLR)])
@@ -355,11 +360,15 @@ def make_shank(side):
 
 
 def make_foot(side):
-    ankle = servos[f"ankle_{side}"]
+    """The printed feet are the original ones (front horn outward, wide 4 mm rim inside). With LEG_DIR = -1 the ankle servo is turned
+    round, so the foot sits 1.4 mm (FRONT_HORN + BACK_HORN) further in to meet the horns; the clevis spacing is the same either way."""
     s = 1 if side == "l" else -1
+    ankle = Servo(f"ankle_{side}_orig", (0, s * HY, Z_ANKLE), ez=(0, s, 0), ex=(0, 0, -1))
     sole = box(-52, 68, s * HY - 26, s * HY + 26, 0, 4)          # 120 mm, the same foot as v5/v6 (2026-11-30)
-    foot = clevis(ankle, 2, sole)
-    return finish(foot, [horn_holes(ankle, FRONT_HORN, 1), horn_holes(ankle, BACK_HORN, -1)])
+    foot = finish(clevis(ankle, 2, sole), [horn_holes(ankle, FRONT_HORN, 1), horn_holes(ankle, BACK_HORN, -1)])
+    if LEG_DIR < 0:
+        foot = b.Pos(0, -s * (FRONT_HORN + BACK_HORN), 0) * foot
+    return foot
 
 
 parts = {"torso": make_torso(), "lid": make_lid()}   # deck printed in again (split_torso kept for reference)

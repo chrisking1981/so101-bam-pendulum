@@ -2,10 +2,11 @@
 
   12 V board (left in the torso) -> 1->2 splitter (low in the torso):  A -> hip roll L -> knee L -> ankle L
                                                                       B -> hip roll R -> knee R -> ankle R
-  5 V board (right in the torso) -> hip yaw R (C046) -> hip yaw L (C046) -> 1->2 splitter (low in the torso):
-                                                                      A -> hip pitch L (C044)   B -> hip pitch R (C044)
-The yaw servos sit next to the 5 V board, so they come first; the splitters sit low between the two yaw servos and the leg cables
-leave through a slot in the back wall, outside the sweep of the yaw bracket.
+  5 V board (right in the torso) -> 1->2 splitter (low in the torso):  A -> hip yaw L (C046) -> hip pitch L (C044)
+                                                                     B -> hip yaw R (C046) -> hip pitch R (C044)
+2026-12-01, as Chris built it: the legs are mirrored (leg servos' front horns inward, cable clips OUTSIDE), and the hip-pitch cable
+goes from the yaw servo's out socket through the deck slot / side-wall opening of the torso and down the outside of the leg.
+The 12 V leg cables still leave through the slot in the back wall.
 The 12 V and 5 V servos never share a cable, a splitter or a board. Every servo has two sockets (in, out) on its back face
 (S.x = -1.6, S.y = +-5.2, plug along -S.z, from the official STEP); the last servo of each chain uses one.
 Every cable is 200 mm: what the route does not use is coiled up as slack (inside the torso, or in a loop at the thigh / shank clip).
@@ -92,41 +93,39 @@ for side, s_ in (("l", 1), ("r", -1)):
     _, ro_pe, ro_pc = plug(f"roll_{side}", "out"); _, k_pe, k_pc = plug(f"knee_{side}", "in")
     tclip = ring(*CL[f"thigh_{side}"][0])
     wire(f"12V: heup-rol -> knie {nm}", "12v",
-         [(ro_pe, f"yawbr_{side}"), (ro_pc, f"yawbr_{side}"), ([-28, s_ * (HY - 9), 205], f"yawbr_{side}"),
-          ([-20, s_ * (HY - 15), 192], f"hip_{side}"), ([-10, s_ * (HY - 24), 168], f"hip_{side}"),
-          ([-8, s_ * (HY - 24.5), 156], f"thigh_{side}"), (tclip, f"thigh_{side}"),
-          ([k_pc[0], s_ * (HY - 25.5), 104], f"thigh_{side}"), (k_pc, f"thigh_{side}"), (k_pe, f"thigh_{side}")],
+         [(ro_pe, f"yawbr_{side}"), (ro_pc, f"yawbr_{side}"), ([-28, s_ * (HY + 9), 205], f"yawbr_{side}"),
+          ([-20, s_ * (HY + 15), 192], f"hip_{side}"), ([-10, s_ * (HY + 24), 168], f"hip_{side}"),
+          ([-8, s_ * (HY + 24.5), 156], f"thigh_{side}"), (tclip, f"thigh_{side}"),
+          ([k_pc[0], s_ * (HY + 25.5), 104], f"thigh_{side}"), (k_pc, f"thigh_{side}"), (k_pe, f"thigh_{side}")],
          slack_at=6, coil=(tclip + [-9, 0, -8], f"thigh_{side}", "y"))
     _, ko_pe, ko_pc = plug(f"knee_{side}", "out"); _, a_pe, a_pc = plug(f"ankle_{side}", "in")
     sclip = ring(*CL[f"shank_{side}"][0])
     wire(f"12V: knie -> enkel {nm}", "12v",
-         [(ko_pe, f"thigh_{side}"), (ko_pc, f"thigh_{side}"), ([ko_pc[0], s_ * (HY - 25.5), 86], f"thigh_{side}"),
-          ([ko_pc[0] * 0.5, s_ * (HY - 25.5), 76], f"shank_{side}"), (sclip, f"shank_{side}"),
-          ([a_pc[0], s_ * (HY - 25.5), 46], f"shank_{side}"), (a_pc, f"shank_{side}"), (a_pe, f"shank_{side}")],
+         [(ko_pe, f"thigh_{side}"), (ko_pc, f"thigh_{side}"), ([ko_pc[0], s_ * (HY + 25.5), 86], f"thigh_{side}"),
+          ([ko_pc[0] * 0.5, s_ * (HY + 25.5), 76], f"shank_{side}"), (sclip, f"shank_{side}"),
+          ([a_pc[0], s_ * (HY + 25.5), 46], f"shank_{side}"), (a_pc, f"shank_{side}"), (a_pe, f"shank_{side}")],
          slack_at=4, coil=(sclip + [-9, 0, -4], f"shank_{side}", "y"))
-# ---- 5 V: board -> yaw R -> yaw L -> splitter -> pitch L / pitch R
-_, yr_pe, yr_pc = plug("yaw_r", "in"); _, yro_pe, yro_pc = plug("yaw_r", "out")
-_, yl_pe, yl_pc = plug("yaw_l", "in"); _, ylo_pe, ylo_pc = plug("yaw_l", "out")
-wire("5V: bordje -> heup-yaw R (C046)", "5v",
-     [(boards["5v"]["src"], "torso"), (boards["5v"]["src"] + [0, 0, 3], "torso"), (yr_pc + [0, 0, 3], "torso"), (yr_pc, "torso"), (yr_pe, "torso")],
-     slack_at=1, coil=([-10, -44, over - 8], "torso", "z"))
-wire("5V: heup-yaw R -> heup-yaw L (C046)", "5v",
-     [(yro_pe, "torso"), (yro_pc, "torso"), (yro_pc + [-6, 0, 3], "torso"), ([-14, -20, over], "torso"), ([-14, 20, over], "torso"),
-      (yl_pc + [-3, 0, 3], "torso"), (yl_pc, "torso"), (yl_pe, "torso")], slack_at=2, coil=([-12, -44, over - 3], "torso", "z"))
+# ---- 5 V: board -> splitter -> per side: yaw (C046) -> out socket -> through the side opening -> hip pitch (C044)
 sp = split["5v"]
-wire("5V: heup-yaw L -> verdeelstukje", "5v",
-     [(ylo_pe, "torso"), (ylo_pc, "torso"), (ylo_pc + [0, -3, 3], "torso"), ([4, 4, over - 1], "torso"), ([4, 0, ZD - 2], "torso"),
-      ([sp["sin"][0], 0, sp["sin"][2] + 6], "torso"), (sp["sin"], "torso")], slack_at=1, coil=([-10, 44, over - 8], "torso", "z"))
+wire("5V: bordje -> verdeelstukje", "5v",
+     [(boards["5v"]["src"], "torso"), (boards["5v"]["src"] + [0, 0, 3], "torso"), ([-4, -4, over - 2], "torso"), ([-6, 0, ZD - 2], "torso"),
+      ([sp["sin"][0], 0, sp["sin"][2] + 6], "torso"), (sp["sin"], "torso")], slack_at=3, coil=([-14, 0, 266], "torso", "y"))
+TY = P["TY"]
 for side, s_ in (("l", 1), ("r", -1)):
     nm = "L" if side == "l" else "R"
     port = sp["A" if side == "l" else "B"]
+    _, y_pe, y_pc = plug(f"yaw_{side}", "in"); _, yo_pe, yo_pc = plug(f"yaw_{side}", "out")
+    wire(f"5V: verdeelstukje -> heup-yaw {nm} (C046)", "5v",
+         [(port, "torso"), (port + [0, 0, 5], "torso"), ([-8, s_ * 3, ZD - 2], "torso"), ([-8, s_ * 3, DECK_TOP + 4], "torso"),
+          (y_pc + [0, -s_ * 4, 3], "torso"), (y_pc, "torso"), (y_pe, "torso")],
+         slack_at=3, coil=([-12, s_ * 14, over - 6], "torso", "z"))
     _, p_pe, p_pc = plug(f"pitch_{side}", "in")
-    wire(f"5V: verdeelstukje -> heup-pitch {nm} (C044)", "5v",
-         [(port, "torso"), (port + [0, 0, 5], "torso"), ([-TX + 1, s_ * 13, FLOOR_TOP + 4], "torso"), ([XO - 1.5, s_ * 14, FLOOR_TOP + 2], "torso"),
-          ([XO - 1.5, s_ * 30, FLOOR_TOP - 10], "torso"), ([-29, s_ * (HY - 6), 224], f"yawbr_{side}"), ([-26, s_ * (HY - 10), 208], f"yawbr_{side}"),
-          ([-14, s_ * (HY - 15), 188], f"hip_{side}"), ([-4, s_ * (HY - 15.5), 168], f"hip_{side}"),
-          ([p_pc[0], s_ * (HY - 15.5), 156], f"thigh_{side}"), (p_pc, f"thigh_{side}"), (p_pe, f"thigh_{side}")],
-         slack_at=1, coil=([port[0] + (3 if side == "l" else -3), 0, 276 + (5 if side == "l" else 0)], "torso", "y"))
+    wire(f"5V: heup-yaw {nm} -> heup-pitch {nm} (C044)", "5v",
+         [(yo_pe, "torso"), (yo_pc, "torso"), ([0, s_ * (TY + 2), ZD + 1.5], "torso"),
+          ([-2, s_ * (HY + 21), P["Z_FLOOR"] - 6], f"yawbr_{side}"),
+          ([-6, s_ * (HY + 24), P["Z_ROLL"] + 4], f"yawbr_{side}"), ([-6, s_ * (HY + 27), P["Z_ROLL"] - 14], f"hip_{side}"),
+          ([p_pc[0], s_ * (HY + 29), p_pc[2] + 8], f"thigh_{side}"), (p_pc, f"thigh_{side}"), (p_pe, f"thigh_{side}")],
+         slack_at=3, coil=([-2, s_ * (HY + 24), P["Z_FLOOR"] - 16], f"yawbr_{side}", "y"))
 
 # plug bodies: both ends of every cable
 plugs = []
@@ -166,12 +165,13 @@ def route_len(raw, q):
 lim = {"hip_yaw": (-0.79, 0.79), "hip_roll": (-0.52, 0.52), "hip_pitch": (-1.05, 1.05), "knee": (0.0, 1.57), "ankle": (-0.79, 0.79)}
 report = {}
 for wi in wires:
-    best = 0.0
+    best, worst_q = 0.0, None
     for combo in itertools.product(*[lim[k] for k in lim]):
         q = {f"{k}_{sd}": v for sd in "lr" for k, v in zip(lim, combo)}
         # route without the coil: only the anchor points matter for the stretch
-        best = max(best, route_len(wi["raw"], q))
-    report[wi["name"]] = dict(route_rest=wi["route_mm"], route_worst=round(best, 1), ok=bool(best <= CABLE - 10))
+        L = route_len(wi["raw"], q)
+        if L > best: best, worst_q = L, {k: round(np.degrees(v)) for k, v in zip(lim, combo)}
+    report[wi["name"]] = dict(route_rest=wi["route_mm"], route_worst=round(best, 1), worst_pose_deg=worst_q, ok=bool(best <= CABLE - 10))
 for wi in wires: wi.pop("raw")
 
 # ---------------------------------------------------------------- outputs
@@ -184,4 +184,4 @@ for l, ms in pm.items():
     trimesh.util.concatenate(ms).export(D / f"elec_plugs_{l}.stl"); out[f"plugs_{l}"] = dict(link=l, color="#f2f2ee", label=None)
 json.dump(dict(parts=out, wires=wires, cable_mm=CABLE, reach=report), open(D / "electronics.json", "w"), indent=1)
 for k, v in report.items():
-    print(f"{k:44s} rest {v['route_rest']:6.1f} mm, worst pose {v['route_worst']:6.1f} mm, slack left {CABLE - v['route_worst']:6.1f} mm  {'OK' if v['ok'] else 'TE KORT'}")
+    print(f"{k:44s} rest {v['route_rest']:6.1f} mm, worst pose {v['route_worst']:6.1f} mm, slack left {CABLE - v['route_worst']:6.1f} mm  {'OK' if v['ok'] else 'TE KORT ' + str(v['worst_pose_deg'])}")
