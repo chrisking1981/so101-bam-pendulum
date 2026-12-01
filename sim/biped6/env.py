@@ -51,8 +51,9 @@ for _v in C046_AT: DEFAULT[_v] = np.array([0, 0, -0.3, 0.6, -0.3, 0, 0, -0.3, 0.
 
 
 class Biped6Env(gym.Env):
-    def __init__(self, variant="knee", randomize=True, episode_s=10.0, v_cmd=0.15, render=False, sym=False):
+    def __init__(self, variant="knee", randomize=True, episode_s=10.0, v_cmd=0.15, render=False, sym=False, imu2=False):
         super().__init__()
+        self.imu2 = imu2   # Nano IMU errors from docs/training-checklist.md: mounting error up to 6 deg, 0-20 ms IMU delay, +-2 deg slow tilt wander
         self.sym = sym   # extra reward terms against a one-legged gait: swing-foot lift on the clock, foot slip, sideways drift
         self.variant, self.randomize, self.max_steps, self.v_cmd = variant, randomize, int(episode_s * 50), v_cmd
         self.m, self.joints = build(variant, visual=render) if variant.startswith(("v3", "v4", "v5")) else build(variant); self.d = mujoco.MjData(self.m)
@@ -96,9 +97,12 @@ class Biped6Env(gym.Env):
         r = self.np_random; q = self.d.qpos[self.jq].copy(); qd = self.d.qvel[self.jv].copy()
         g = self._grav(); gyro = self.d.qvel[3:6].copy()
         if self.randomize:
-            self.tilt_err = self.tilt_err * 0.99 + np.radians(1.0) * np.sqrt(0.02) * r.standard_normal(2)
+            self.tilt_err = self.tilt_err * 0.99 + np.radians(2.0 if self.imu2 else 1.0) * np.sqrt(0.02) * r.standard_normal(2)
             g = g + np.array([self.tilt_err[0], self.tilt_err[1], 0]) + r.uniform(-0.01, 0.01, 3); g /= np.linalg.norm(g)
             q = q + r.uniform(-0.001, 0.001, self.nj); gyro = gyro + r.uniform(-0.03, 0.03, 3)
+            if self.imu2:
+                g, gyro = self.R_mount @ g, self.R_mount @ gyro
+                self.imu_q.append((g, gyro)); g, gyro = self.imu_q.pop(0)
         qdn = np.round(self.qd_prev / QD_Q) * QD_Q; self.qd_prev = qd
         ph = 2 * np.pi * self.t / PERIOD
         return np.concatenate([q - self.default, 0.1 * qdn, g, 0.2 * gyro, self.last_a, [np.sin(ph), np.cos(ph), self.v_cmd * 5, 1.0]]).astype(np.float32)
@@ -125,6 +129,11 @@ class Biped6Env(gym.Env):
         for _m, ctrl, _j, _i in self.groups.values(): ctrl.reset()
         self.t, self.steps = 0.0, 0
         self.last_a, self.qd_prev, self.tilt_err = np.zeros(self.nj), np.zeros(self.nj), np.zeros(2)
+        self.R_mount = np.eye(3); self.imu_q = []
+        if self.randomize and self.imu2:
+            ax = r.standard_normal(3); ax /= np.linalg.norm(ax); ang = np.radians(r.uniform(0, 6)); K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+            self.R_mount = np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+            self.imu_q = [(self._grav(), np.zeros(3))] * int(r.integers(0, 2))   # 0 or 1 policy step (0 / 20 ms) behind
         self.queue = [self.default.copy()] * (self.delay + 1)
         self.next_push = r.uniform(2, 5)
         return self._obs(), {}
@@ -160,7 +169,7 @@ class Biped6Env(gym.Env):
             swing = 1 if phase < 0.5 else 0      # the clock wants the left foot down in the first half, so the right one swings
             reward += 0.6 * min(lift[swing], 0.02) / 0.02 - 0.6 * max(lift[1 - swing], 0.0) / 0.02 * 0.5
             reward -= 1.0 * float(sum(v for v, c in zip(fv, (cl, cr)) if c))   # stance foot sliding = dragging
-            reward -= 1.0 * min(abs(self.d.qpos[1]), 0.5)                       # sideways drift from the start line
+            reward -= 1.0 * abs(self.d.qpos[1]) + 1.0 * yaw ** 2                  # sideways drift from the start line (no cap) and heading
         if fell: reward -= 10.0
         self.last_a = a
         return self._obs(), float(reward), bool(fell), self.steps >= self.max_steps, {"x": self.d.qpos[0], "y": self.d.qpos[1], "power": power, "duty": duty,

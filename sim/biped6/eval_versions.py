@@ -13,14 +13,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from env import Biped6Env, C044_AT, C046_AT, KIND
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ap = argparse.ArgumentParser(); ap.add_argument("--episodes", type=int, default=20); ap.add_argument("--md"); ap.add_argument("--video", action="store_true")
+ap = argparse.ArgumentParser(); ap.add_argument("--episodes", type=int, default=20); ap.add_argument("--md"); ap.add_argument("--video", action="store_true"); ap.add_argument("--imu2", action="store_true")
 ap.add_argument("--runs", nargs="+", required=True)
 a = ap.parse_args()
 TYPES = ["yaw", "roll", "pitch", "knee", "ankle"]
 
 
 def episode(sess, variant, randomize, seed, frames=None):
-    e = Biped6Env(variant, randomize=randomize, render=frames is not None); o, _ = e.reset(seed=seed); D, T = [], []; fell = False
+    e = Biped6Env(variant, randomize=randomize, render=frames is not None, imu2=a.imu2); o, _ = e.reset(seed=seed); D, T = [], []; fell = False
     for k in range(e.max_steps):
         o, r, term, trunc, info = e.step(sess.run(None, {"obs": o[None]})[0][0])
         D.append(info["duty"]); T.append(np.abs(info["tau"]))

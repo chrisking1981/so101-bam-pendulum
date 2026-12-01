@@ -18,6 +18,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--variant", required=True, help="roll, knee (sketches), v2, v2_50, v2_100 (CAD, grams on top) or v3_12v, v3_knee, v3_roll (8 servos; where the C044s go)")
 ap.add_argument("--steps", type=int, default=5_000_000); ap.add_argument("--envs", type=int, default=4); ap.add_argument("--out", required=True)
 ap.add_argument("--sym", action="store_true", help="reward terms against a one-legged gait (env.py sym)")
+ap.add_argument("--imu2", action="store_true", help="Nano IMU errors: mounting up to 6 deg, 0-20 ms delay, 2 deg wander (env.py imu2)")
 ap.add_argument("--resume", action="store_true", help="continue from model.zip and vecnorm.pkl in --out up to --steps in total")
 a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
 
@@ -37,7 +38,7 @@ class Progress(BaseCallback):
 
 
 if __name__ == "__main__":
-    venv = VecMonitor(SubprocVecEnv([lambda: Biped6Env(a.variant, randomize=True, sym=a.sym) for _ in range(a.envs)]))
+    venv = VecMonitor(SubprocVecEnv([lambda: Biped6Env(a.variant, randomize=True, sym=a.sym, imu2=a.imu2) for _ in range(a.envs)]))
     if a.resume:
         env = VecNormalize.load(os.path.join(a.out, "vecnorm.pkl"), venv); env.training = True
         model = PPO.load(os.path.join(a.out, "model"), env=env, device="cpu")
