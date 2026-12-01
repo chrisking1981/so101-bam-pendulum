@@ -408,6 +408,15 @@ for k, m in meshes.items():
 servo_meshes = {k: mesh_of(v, 0.15) for k, v in placed.items()}
 for k, m in servo_meshes.items():
     m.export(OUT / f"servo_{k}.stl")
+# horns for the viewer (the STEP has none on the back): a 20 mm disc, 2.5 mm thick, ending at the horn face. Every servo has a front
+# horn; all but the yaw also carry a back horn (idler on the rear bearing), because their brackets grip both sides.
+for k, sv in servos.items():
+    hs = [("front", FRONT_HORN, 1)] + ([] if k.startswith("yaw") else [("back", BACK_HORN, -1)])
+    hm = []
+    for nm, face, out in hs:
+        c = sv.w(SHAFT_X, 0, face - out * 2.5)
+        hm.append(mesh_of(cyl(c, sv.ez * out, 10.0, 0, 2.5), 0.1))
+    trimesh.util.concatenate(hm).export(OUT / f"horns_{k}.stl")
 bad = [k for k, m in list(meshes.items()) + list(servo_meshes.items()) if not m.is_watertight]
 print("meshes not watertight:", bad if bad else "none")
 # ---------------------------------------------------------------- electronics (simple shapes, for looks and mass)

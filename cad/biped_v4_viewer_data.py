@@ -30,6 +30,8 @@ for s, nl in (("l", "links"), ("r", "rechts")):
     add(f"Servo heup-pitch {nl} (C044, 5 V)", f"servo_pitch_{s}", "#3d6f9e", f"thigh_{s}")
     add(f"Servo knie {nl}", f"servo_knee_{s}", "#3b3f4a", f"thigh_{s}")
     add(f"Servo enkel {nl}", f"servo_ankle_{s}", "#3b3f4a", f"shank_{s}")
+    for j, link in (("yaw", f"yawbr_{s}"), ("roll", f"hip_{s}"), ("pitch", f"hip_{s}"), ("knee", f"shank_{s}"), ("ankle", f"foot_{s}")):
+        add(f"Horns {nl} (voor + achter)" if j == "roll" else "", f"horns_{j}_{s}", "#f2f2ee", link)
 json.dump(dict(parts=items, wires=E["wires"], HY=P["HY"], Z_YAW=P["Z_YAW"], Z_ROLL=P["Z_ROLL"], Z_PITCH=P["Z_PITCH"], Z_KNEE=P["Z_KNEE"], Z_ANKLE=P["Z_ANKLE"]),
           open(D / "viewer" / "biped.json", "w"))
 print("biped.json", round((D / "viewer" / "biped.json").stat().st_size / 1e6, 1), "MB")
