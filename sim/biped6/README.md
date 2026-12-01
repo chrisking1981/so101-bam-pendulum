@@ -149,3 +149,9 @@ uncapped plus a heading term. Warm start from v4_sym to 9 M: `runs/v4_imu`, `eva
 | **v4_imu** | **259 cm (71)** | **77 cm** | 2/20 |
 
 Still 2/20 falls and 77 cm drift; training episodes were short (ep_len ~150/500) with the harder reward.
+
+## Idle: stand still and breathe (`--idle`), 1 Dec 2026
+
+`train.py --variant v4_lock --idle --imu2 --steps 3000000`: command 0, the torso height follows a slow dip (15 mm every 3 s, the
+policy sees the breathing phase as its clock), feet must stay put; with pushes and the Nano IMU errors. Run `runs/v4_idle`,
+`idle_eval.py`: 0/20 falls (randomized, pushes, IMU errors), drift 1.3 cm mean (max 2.0), dip 15.3 mm, height error 0.6 mm rms.
