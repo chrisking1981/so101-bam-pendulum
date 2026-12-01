@@ -137,3 +137,15 @@ roll, pitch (C044) and ankle, as in v4_lock.
 Then the yaw freed (`--variant v4 --sym`, warm start from v4_sym to 9 M): `runs/v4_sym_yaw`, `eval_v4_sym_yaw.md`. No falls (0/20),
 188 cm forward, but 94 cm sideways (nominal 123 cm) and the C046 yaw now works hard (0.23 Nm mean, duty p95 0.93). Foot lift 53 / 30 mm.
 The drift term is capped at 0.5 m, so past half a metre it no longer pulls back: remove the cap (or penalize heading) next.
+
+## v4 with the Nano IMU errors (`--sym --imu2`), 1 Dec 2026
+
+`--imu2`: IMU mounted up to 6 deg off, 0-20 ms IMU delay, +-2 deg slow tilt wander (docs/training-checklist.md); the drift term is now
+uncapped plus a heading term. Warm start from v4_sym to 9 M: `runs/v4_imu`, `eval_v4_imu.md`. Evaluated with the IMU errors on:
+
+| policy (evaluated with --imu2) | randomized forward mean (min) | sideways | falls |
+|---|---:|---:|---:|
+| v4_sym (trained with a perfect IMU) | 135 cm (-80) | 117 cm | 2/20 |
+| **v4_imu** | **259 cm (71)** | **77 cm** | 2/20 |
+
+Still 2/20 falls and 77 cm drift; training episodes were short (ep_len ~150/500) with the harder reward.
