@@ -13,7 +13,6 @@ def add(name, file, color, link):
 
 
 add("Romp (doos)", "torso", "#dfe3e8", "torso")
-add("Tussenplaat (los, voor de bordjes)", "deck", "#c9d3dc", "torso")
 add("Deksel met Nano", "lid", "#cfd5db", "torso")
 add("12 V-bordje (links in de romp)", "elec_board_l", "#2c6fb5", "torso"); add("", "elec_parts_l", "#3a3d42", "torso")
 add("5 V-bordje (rechts in de romp)", "elec_board_r", "#2f9a6a", "torso"); add("", "elec_parts_r", "#3a3d42", "torso")

@@ -230,7 +230,16 @@ def make_torso():
             sol += cyl((hx, yc + hy, Z_DECK + WALL), (0, 0, 1), 2.5, 0, STANDOFF)
             cuts.append(cyl((hx, yc + hy, Z_DECK), (0, 0, 1), 0.9, 0, WALL + STANDOFF + 1))  # M2 self-tapping
     cuts.append(box(-10, 10, -6, 6, Z_DECK - 1, Z_DECK + WALL + 1))                           # cables from the deck down to the floor
+    # 2026-12-01: the yaw servos (without horn) slide in from the short side walls, as Chris did on the first print: an opening a little
+    # bigger than the servo's end face, from the floor to the deck, and a slot in the deck for the servo's connector housings (they stand
+    # 1.5 mm proud of the back face) up to the plug cutout. The servo cables come in through the same opening.
+    for s in (1, -1):
+        cuts.append(box(-SIDE_OPEN / 2, SIDE_OPEN / 2, s * (TY - WALL - 1), s * (TY + 1), Z_FLOOR + WALL, Z_DECK))
+        cuts.append(box(-DECK_SLOT / 2, DECK_SLOT / 2, s * 28.5, s * (TY + 1), Z_DECK - 1, Z_DECK + WALL + 1))
     return finish(sol, cuts)
+
+
+SIDE_OPEN, DECK_SLOT = 27.0, 19.0    # servo end face 24.8 wide; connector housings span x -8.6..8.6
 
 
 DECK_GAP = 0.3
@@ -353,8 +362,7 @@ def make_foot(side):
     return finish(foot, [horn_holes(ankle, FRONT_HORN, 1), horn_holes(ankle, BACK_HORN, -1)])
 
 
-_torso, _deck = split_torso(make_torso())
-parts = {"torso": _torso, "deck": _deck, "lid": make_lid()}
+parts = {"torso": make_torso(), "lid": make_lid()}   # deck printed in again (split_torso kept for reference)
 for side in "lr":
     parts[f"yawbr_{side}"] = make_yaw_bracket(side)
     parts[f"hip_{side}"] = make_hip(side); parts[f"thigh_{side}"] = make_thigh(side)
