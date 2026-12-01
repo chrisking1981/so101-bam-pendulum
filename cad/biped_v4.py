@@ -41,6 +41,7 @@ Z_PITCH = Z_KNEE + L_THIGH    # 162
 Z_ROLL = Z_PITCH + H_HIP      # 201
 PLATE, WALL, HUB_R = 4.0, 3.0, 12.5
 M3, M3_CENTER, PITCH_R = 3.4, 6.5, 7.0
+HORN_HEAD = 6.4               # counterbore for the horn screw heads (M3 head 5.5-6 mm)
 M2_CLEAR, M2_HEAD, UNDER_HEAD = 2.2, 4.6, 2.5
 HOLD_FROM = -6.0              # holders grip the case from its far end (S.x -22.7) to S.x = -6 (connectors start at -2.6)
 YB_TOP = Z_ROLL + (SHAFT_X - CASE["x"][0]) + CLR + WALL   # top of the hip-roll holder (239.45)
@@ -284,7 +285,15 @@ def make_yaw_bracket(side):
     plate = box(x0, x1, min(y0, y1), max(y0, y1), YB_TOP, YB_TOP + PLATE)
     boss = cyl((0, s * HY, YB_TOP + PLATE), (0, 0, 1), HUB_R, 0, YAW_BOSS)
     body = h + plate + boss
-    return finish(body, [hc, horn_holes(yaw, FRONT_HORN, 1)])
+    # 2026-12-01: holder end wall + plate + boss is 10 mm, too thick for the 6 mm horn screws, and their heads sat in the roll servo's
+    # space. Counterbore each horn screw from the holder side so 4 mm (= PLATE, as on every other bracket) is left under the horn and
+    # the heads sit inside the end wall/plate, clear of the roll servo.
+    cb = []
+    for a in (-1, 1):
+        for bb in (-1, 1):
+            p = yaw.w(SHAFT_X + a * PITCH_R / np.sqrt(2), bb * PITCH_R / np.sqrt(2), FRONT_HORN)
+            cb.append(cyl((p[0], p[1], YB_TOP - WALL - 1), (0, 0, 1), HORN_HEAD / 2, 0, (Z_YAW_HORN - PLATE) - (YB_TOP - WALL - 1)))
+    return finish(body, [hc, horn_holes(yaw, FRONT_HORN, 1)] + cb)
 
 
 def make_hip(side):
