@@ -232,6 +232,35 @@ def make_torso():
     return finish(sol, cuts)
 
 
+DECK_GAP = 0.3
+def split_torso(full):
+    """The deck is a separate plate (2026-12-01: with the deck printed in, the yaw servos were sealed between floor and deck and could not
+    be fitted). Torso = floor, walls, yaw holders without their top plates, lid bosses: the servos drop in from above and are screwed
+    through the floor. Deck = the yaw holders' top plates (with their screw feet) + board standoffs, resting on the holder walls, screwed
+    into the servos' back holes; it clears the walls and the lid bosses by DECK_GAP."""
+    inner = box(-TX + WALL, TX - WALL, -TY + WALL, TY - WALL, Z_DECK, Z_LID + 1)
+    bosses = [cyl((xx, yy, Z_DECK - 1), (0, 0, 1), 4.0, 0, Z_LID - Z_DECK + 2) for xx, yy in LID_M3]
+    feet = []
+    for side in "lr":
+        loc = servos[f"yaw_{side}"].location(); zb_in = CASE["zb"] - CLR
+        for hx, hy in BACK_HOLES:
+            feet.append(loc * b.Pos(hx, hy, zb_in) * b.Cylinder(2.6, abs(zb_in - BACK_AT_HOLES), align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN)))
+    region = inner
+    for bo in bosses: region -= bo
+    deck = full & region
+    for f in feet: deck += full & f
+    shell = box(-TX + WALL + DECK_GAP, TX - WALL - DECK_GAP, -TY + WALL + DECK_GAP, TY - WALL - DECK_GAP, Z_DECK - 20, Z_LID + 1)
+    deck = deck & shell
+    for xx, yy in LID_M3: deck -= cyl((xx, yy, Z_DECK - 1), (0, 0, 1), 4.0 + DECK_GAP, 0, Z_LID - Z_DECK + 2)
+    lower = full - region
+    for xx, yy in LID_M3: lower += full & cyl((xx, yy, Z_DECK - 1), (0, 0, 1), 4.0, 0, Z_LID - Z_DECK + 2)
+    for side in "lr":
+        loc = servos[f"yaw_{side}"].location(); zb_in = CASE["zb"] - CLR
+        for hx, hy in BACK_HOLES:
+            lower -= loc * b.Pos(hx, hy, zb_in) * b.Cylinder(2.6 + DECK_GAP, abs(zb_in - BACK_AT_HOLES), align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
+    return lower, deck
+
+
 def make_lid():
     """Lid with the Nano 33 IoT seat (one hole per header pin) and four M3 holes."""
     sol = box(-TX, TX, -TY, TY, Z_LID, TORSO_TOP); cuts = []
@@ -315,7 +344,8 @@ def make_foot(side):
     return finish(foot, [horn_holes(ankle, FRONT_HORN, 1), horn_holes(ankle, BACK_HORN, -1)])
 
 
-parts = {"torso": make_torso(), "lid": make_lid()}
+_torso, _deck = split_torso(make_torso())
+parts = {"torso": _torso, "deck": _deck, "lid": make_lid()}
 for side in "lr":
     parts[f"yawbr_{side}"] = make_yaw_bracket(side)
     parts[f"hip_{side}"] = make_hip(side); parts[f"thigh_{side}"] = make_thigh(side)
