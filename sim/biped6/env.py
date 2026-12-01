@@ -44,6 +44,7 @@ PARAMS_C044 = os.path.join(REPO, "fits", "C044", "m4.json")
 PARAMS_C046 = os.path.join(REPO, "fits", "C046", "m4.json")
 VIN = {"12v": (12.0, 11.0, 12.6), "c044": (5.0, 4.8, 5.4), "c046": (5.0, 4.8, 5.4)}   # nominal, randomized range
 QD_Q, SUB, PERIOD = 0.0767, 10, 0.6
+BREATH_T, BREATH_A = 3.0, 0.015   # idle: one breath every 3 s, torso 15 mm down and up
 DEFAULT = {"roll": np.zeros(6), "knee": np.array([-0.35, 0.7, -0.35, -0.35, 0.7, -0.35]),
            "knee8": np.array([0, -0.3, 0.6, -0.3, 0, -0.3, 0.6, -0.3])}
 for _v in C044_AT: DEFAULT[_v] = DEFAULT["knee8"]
@@ -51,8 +52,10 @@ for _v in C046_AT: DEFAULT[_v] = np.array([0, 0, -0.3, 0.6, -0.3, 0, 0, -0.3, 0.
 
 
 class Biped6Env(gym.Env):
-    def __init__(self, variant="knee", randomize=True, episode_s=10.0, v_cmd=0.15, render=False, sym=False, imu2=False):
+    def __init__(self, variant="knee", randomize=True, episode_s=10.0, v_cmd=0.15, render=False, sym=False, imu2=False, idle=False):
         super().__init__()
+        self.idle = idle   # stand still and 'breathe': torso height follows a slow knee dip (BREATH_T, BREATH_A); command 0
+        if idle: self.v_cmd = 0.0
         self.imu2 = imu2   # Nano IMU errors from docs/training-checklist.md: mounting error up to 6 deg, 0-20 ms IMU delay, +-2 deg slow tilt wander
         self.sym = sym   # extra reward terms against a one-legged gait: swing-foot lift on the clock, foot slip, sideways drift
         self.variant, self.randomize, self.max_steps, self.v_cmd = variant, randomize, int(episode_s * 50), v_cmd
@@ -104,7 +107,7 @@ class Biped6Env(gym.Env):
                 g, gyro = self.R_mount @ g, self.R_mount @ gyro
                 self.imu_q.append((g, gyro)); g, gyro = self.imu_q.pop(0)
         qdn = np.round(self.qd_prev / QD_Q) * QD_Q; self.qd_prev = qd
-        ph = 2 * np.pi * self.t / PERIOD
+        ph = 2 * np.pi * self.t / (BREATH_T if self.idle else PERIOD)
         return np.concatenate([q - self.default, 0.1 * qdn, g, 0.2 * gyro, self.last_a, [np.sin(ph), np.cos(ph), self.v_cmd * 5, 1.0]]).astype(np.float32)
 
     def reset(self, seed=None, options=None):
@@ -124,7 +127,7 @@ class Biped6Env(gym.Env):
         mujoco.mj_forward(self.m, self.d)
         low = min(self.d.geom_xpos[f][2] - 0.004 for f in self.feet)
         self.d.qpos[2] += 0.001 - low; mujoco.mj_forward(self.m, self.d)
-        self.h0 = self.d.qpos[2]
+        self.h0 = self.d.qpos[2]; self.xy0 = self.d.qpos[0:2].copy()
         self.foot_z0 = np.array([self.d.geom_xpos[f][2] for f in self.feet]); self.foot_prev = np.array([self.d.geom_xpos[f][:2] for f in self.feet])
         for _m, ctrl, _j, _i in self.groups.values(): ctrl.reset()
         self.t, self.steps = 0.0, 0
@@ -163,7 +166,15 @@ class Biped6Env(gym.Env):
         reward = (3.0 * min(vx, self.v_cmd) + 0.3 - 1.0 * abs(vy) - 0.5 * yaw ** 2 - 1.0 * tilt ** 2 + gait
                   - 0.3 * float(np.sum((a - self.last_a) ** 2)) - 0.02 * float(np.sum(a ** 2)) - 0.003 * power
                   - 1.0 * float(np.mean(np.maximum(duty - 0.5, 0.0))))   # servo working above half its voltage: heat, no reserve
-        if self.sym:
+        if self.idle:   # replaces the walking reward
+            fp = np.array([self.d.geom_xpos[f] for f in self.feet]); fv = np.linalg.norm(fp[:, :2] - self.foot_prev, axis=1) / 0.02
+            self.foot_prev = fp[:, :2].copy()
+            z_t = self.h0 - BREATH_A * 0.5 * (1 - np.cos(2 * np.pi * self.t / BREATH_T))
+            reward = (0.3 + 1.0 * np.exp(-((self.d.qpos[2] - z_t) / 0.006) ** 2) + 0.2 * (cl and cr)
+                      - 1.0 * tilt ** 2 - 0.5 * yaw ** 2 - 2.0 * float(np.hypot(self.d.qpos[0] - self.xy0[0], self.d.qpos[1] - self.xy0[1]))
+                      - 1.0 * float(fv.sum()) - 0.3 * float(np.sum((a - self.last_a) ** 2)) - 0.02 * float(np.sum(a ** 2)) - 0.003 * power
+                      - 1.0 * float(np.mean(np.maximum(duty - 0.5, 0.0))))
+        elif self.sym:
             fp = np.array([self.d.geom_xpos[f] for f in self.feet]); fv = np.linalg.norm(fp[:, :2] - self.foot_prev, axis=1) / 0.02
             self.foot_prev = fp[:, :2].copy(); lift = fp[:, 2] - self.foot_z0
             swing = 1 if phase < 0.5 else 0      # the clock wants the left foot down in the first half, so the right one swings
