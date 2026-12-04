@@ -276,13 +276,24 @@ def split_torso(full):
     return lower, deck
 
 
+LID_RIM = 6.0                       # 2026-12-02: open lid (Chris wants to reach the boards): a rim, corner pads round the M3 holes
+LID_STRIP = 24.0                    # and one strip across the middle (front to back) that carries the Nano 33 IoT
+
+
 def make_lid():
-    """Lid with the Nano 33 IoT seat (one hole per header pin) and four M3 holes."""
+    """Open lid: a 6 mm rim, corner pads round the four M3 holes and a 24 mm strip across the middle with the Nano 33 IoT seat (one
+    1.6 mm hole per header pin, as on the test-bench link). Two large windows left and right give access to the boards and cables."""
     sol = box(-TX, TX, -TY, TY, Z_LID, TORSO_TOP); cuts = []
+    for sy in (-1, 1):
+        y0, y1 = sorted((sy * LID_STRIP / 2, sy * (TY - LID_RIM)))
+        win = box(-TX + LID_RIM, TX - LID_RIM, y0, y1, Z_LID - 1, TORSO_TOP + 1)
+        for xx, yy in LID_M3:                                   # keep a square pad round each M3 hole
+            win -= box(xx - 5.5, xx + 5.5, yy - 5.5, yy + 5.5, Z_LID - 2, TORSO_TOP + 2)
+        cuts.append(win)
     for yy in (-7.62, 7.62):
         for k in range(15):
             xx = -43.16 / 2 + 3.81 + 2.54 * k
-            cuts.append(box(xx - 0.8, xx + 0.8, yy - 0.8, yy + 0.8, Z_LID - 1, TORSO_TOP + 1))
+            cuts.append(cyl((xx, yy, Z_LID - 1), (0, 0, 1), 0.8, 0, WALL + 2))
     for xx, yy in LID_M3:
         cuts.append(cyl((xx, yy, Z_LID - 1), (0, 0, 1), M3 / 2, 0, WALL + 2))
     return finish(sol, cuts)
